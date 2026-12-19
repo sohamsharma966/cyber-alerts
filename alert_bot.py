@@ -196,21 +196,13 @@ class Alert:
             title += f" ({', '.join(self.cves[:2])})"
         lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.label()}*", f"*{title}*"]
         if self.category == "PATCH":
-            # one paragraph: criticality, what is affected, when we alerted (CVE is only in the title)
-            sev = self.inherited_severity
-            m = re.match(r"(Critical|High|Medium|Low)\b.*?(CVSS [\d.]+)?$", sev or "")
-            if m:
-                text = f"a {m.group(1)} severity bug" + (f" ({m.group(2)})" if m.group(2) else "")
-            elif sev:
-                text = f"a bug ({sev})"
-            else:
-                text = "a bug (severity not scored yet)"
-            affected = (self.inherited_affected or msg.get("affected") or "").rstrip(".")
+            # same order as the other alerts: Severity, Affected, then when we alerted (CVE is only in the title)
+            lines.append(f"*Severity:* {self.inherited_severity or 'Not scored yet'}")
+            affected = self.inherited_affected or msg.get("affected")
             if affected:
-                text += f" that affects {affected}"
-            text += "."
-            text += f" You were alerted on {self.related_date}." if self.related_date else ""
-            lines.append(f"↪️ *Fixes:* {text[0].upper() + text[1:]}")
+                lines.append(f"🎯 *Affected:* {affected}")
+            if self.related_date:
+                lines.append(f"📅 *Alerted on:* {self.related_date}")
         else:
             if self.severity_line():
                 lines.append(f"*Severity:* {self.severity_line()}")
