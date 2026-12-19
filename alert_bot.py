@@ -106,6 +106,22 @@ def cvss_from_nvd(cve_id):
     return ""
 
 
+def outage_severity(text):
+    """Status pages don't give a score, so read the wording they use."""
+    t = text.lower()
+    if re.search(r"major outage|full outage|complete outage|unavailable|is down|service disruption", t):
+        level = "Major outage"
+    elif re.search(r"partial outage|some customers|subset|intermittent|multiple regions|elevated error|errors", t):
+        level = "Partial outage"
+    elif re.search(r"degraded|latency|slow|delay", t):
+        level = "Degraded performance"
+    else:
+        level = "Service issue"
+    status = next((w.title() for w in ("investigating", "identified", "monitoring", "mitigated")
+                   if w in t), "")
+    return f"{level} · {status}" if status else level
+
+
 def severity_word(score):
     m = re.search(r"[\d.]+", score or "")
     if not m:
@@ -123,6 +139,7 @@ class Alert:
         self.product, self.score = product, score
         self.advisory, self.deadline = advisory, deadline  # vendor advisory link, CISA due date
         self.related = None  # for PATCH follow-ups: the earlier alert this fix belongs to
+        self.inherited_severity = ""  # for PATCH follow-ups: that alert's severity line
 
     ICONS = {"ZERO-DAY": "🚨", "CRITICAL CVE": "🔴", "PATCH": "🩹", "NEWS": "📰", "OUTAGE": "⚠️",
              "END OF SUPPORT": "🗓️"}
@@ -144,11 +161,20 @@ class Alert:
         return self.category
 
     def severity_line(self):
-        if self.category not in ("ZERO-DAY", "CRITICAL CVE"):
-            return ""
+        """Every alert gets a severity line."""
+        if self.category == "OUTAGE":
+            return outage_severity(f"{self.title} {self.summary}")
+        if self.category == "PATCH":
+            # same severity as the alert this fix belongs to
+            return f"{self.inherited_severity} (from the original alert)" if self.inherited_severity \
+                else "Severity of the original alert not known"
         parts = [p for p in (severity_word(self.score), self.score) if p]
+        if not parts:
+            parts.append("CVSS not published yet")
         if self.source == "CISA KEV":
             parts.append("Listed in CISA KEV")
+        elif self.category == "ZERO-DAY":
+            parts.append("Actively exploited")
         elif self.category == "CRITICAL CVE":
             parts.append("No public exploit yet")
         return " · ".join(parts)
@@ -831,8 +857,8 @@ def main():
             continue
         if sent >= max_urgent:
             break  # the rest stay unseen and go out next run
-        if a.source == "CISA KEV" and not a.score and a.cves:
-            a.score = cvss_from_nvd(a.cves[0])  # KEV has no score; NVD does
+        if a.category in ("ZERO-DAY", "CRITICAL CVE") and not a.score and a.cves:
+            a.score = cvss_from_nvd(a.cves[0])  # KEV and news items have no score; NVD does
         plain = explain(a, cfg)
         ids = {}
         if deliver(a.full_text(plain), args.dry_run, sent_ids=ids):
@@ -840,7 +866,7 @@ def main():
             sent += 1
             headline = (plain or fallback_explanation(a))["headline"]
             for c in a.cves:
-                alerted[c] = {"ts": now, "title": headline, "tg": ids}
+                alerted[c] = {"ts": now, "title": headline, "tg": ids, "severity": a.severity_line()}
 
     if cfg.get("patch_followups", True):
         for p in patches:
@@ -849,6 +875,7 @@ def main():
                 continue  # not tied to one of our alerts (yet): stay unseen, re-checked next run
             rec = alerted[hits[0]]
             p.related = rec["title"] if hits[0] in rec["title"] else f"{rec['title']} ({', '.join(hits[:3])})"
+            p.inherited_severity = rec.get("severity", "")
             if deliver(p.full_text(explain(p, cfg)), args.dry_run, reply_to=rec.get("tg")):
                 state["seen"][p.uid] = now
 
