@@ -1,6 +1,6 @@
-# Cyber Alert Bot → WhatsApp
+# Cyber Alert Bot → Telegram
 
-Every 5 minutes, GitHub Actions checks these sources and sends new items to WhatsApp through the Meta Cloud API:
+Every 5 minutes, GitHub Actions checks these sources and sends new alerts to Telegram (WhatsApp and Microsoft Teams are also supported):
 
 - CISA KEV (zero-days exploited in the wild)
 - NVD critical CVEs for our vendors
@@ -8,20 +8,29 @@ Every 5 minutes, GitHub Actions checks these sources and sends new items to What
 - Vendor advisories (Microsoft, Cisco, Fortinet, Palo Alto, Oracle, CISA)
 - Cloud status pages (Azure, AWS, Cloudflare, GitHub, Google Cloud, Palo Alto)
 
-**How alerts are sent**
-- **Instantly, one message each:** actively exploited zero-days, critical CVEs that match the products in config.json, and urgent outages.
-- **Grouped into one digest message:** everything else.
+## What you get
+One message per alert, written in plain English: what's going on, who should care, what could happen, and what to do.
 
-**Duplicates:** the bot tracks what it has already sent in state/seen.json, so you never get the same item twice.
+- 🚨 **Zero-day:** hackers are already using this security hole.
+- 🔴 **Critical security hole:** a serious hole in a product you watch, with no attacks seen yet.
+- ⚠️ **Outage:** an important cloud service is down.
+- 🩹 **Fix available:** only sent when it fixes a zero-day or critical hole you were already alerted about. In Telegram it arrives as a reply to that alert.
 
-## Settings
-- **Products and vendors to watch:** edit watch_vendors in config.json.
-- **Feeds:** add or remove them under sources.rss in config.json. Set "urgent": true on a feed to have its items sent instantly.
+Everything else, including general news, end-of-support notices and the old "Security update" round-up, is no longer sent.
+
+**Plain-English wording:** the bot uses GitHub Models, GitHub's free AI, through the workflow's built-in token (`models: read` permission), so no extra key is needed. If the AI is unavailable, simpler built-in wording is used.
+
+**Duplicates:** the bot records what it has already sent in state/seen.json, so you never get the same item twice. When a second site covers a CVE you were already alerted about, that story is skipped.
+
+## Settings (config.json)
+- **watch_vendors:** the products and vendors you use.
+- **send_categories:** the message types you get (`ZERO-DAY`, `CRITICAL CVE`, `OUTAGE`).
+- **patch_followups:** set this to `false` to stop fix messages. **patch_followup_days** sets how long after an alert a fix is still linked to it.
+- **plain_english:** turns the AI wording on or off and picks the model.
+- **Feeds:** add or remove them under sources.rss. Set `"urgent": true` on a feed to have its items sent.
 - **Secrets** (Settings → Secrets and variables → Actions):
-  - WHATSAPP_TO: recipient numbers, comma-separated, with country code and no +
-  - META_TOKEN: Meta access token
-  - META_PHONE_NUMBER_ID: Meta phone number ID
-  - META_TEMPLATE_NAME: template name (default security_alert)
-  - META_TEMPLATE_LANG: template language (default en)
-  - NVD_API_KEY: optional
+  - `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`: chat IDs, comma-separated
+  - `NVD_API_KEY`: optional
+  - WhatsApp (optional): `WHATSAPP_TO`, `META_TOKEN`, `META_PHONE_NUMBER_ID`, `META_TEMPLATE_NAME`, `META_TEMPLATE_LANG`
+- **See the format:** Actions → cyber-alerts → Run workflow, then tick "Preview".
 - **Re-send the "bot is live" message:** delete state/seen.json, then run the workflow again.

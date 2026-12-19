@@ -88,28 +88,124 @@ def http_get(url, **kw):
     return r
 
 
+CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.I)
+
+
 class Alert:
-    def __init__(self, uid, category, title, summary="", link="", patch="", urgent=False, source=""):
+    def __init__(self, uid, category, title, summary="", link="", patch="", urgent=False, source="",
+                 product="", score=""):
         self.uid, self.category, self.title = uid, category, title
         self.summary, self.link, self.patch = summary, link, patch
         self.urgent, self.source = urgent, source
+        self.product, self.score = product, score
+        self.related = None  # for PATCH follow-ups: the earlier alert this fix belongs to
 
     ICONS = {"ZERO-DAY": "🚨", "CRITICAL CVE": "🔴", "PATCH": "🩹", "NEWS": "📰", "OUTAGE": "⚠️",
              "END OF SUPPORT": "🗓️"}
+    LABELS = {"ZERO-DAY": "ZERO-DAY – hackers are already using this",
+              "CRITICAL CVE": "CRITICAL SECURITY HOLE – no attacks seen yet",
+              "OUTAGE": "OUTAGE – a service is down or having problems",
+              "PATCH": "FIX AVAILABLE"}
 
-    def full_text(self):
-        lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.category}*  ({self.source})",
-                 f"*{self.title}*"]
-        if self.summary:
-            lines.append(clean(self.summary, 450))
-        if self.patch:
-            lines.append(f"🩹 Fix: {clean(self.patch, 300)}")
+    @property
+    def cves(self):
+        return sorted({c.upper() for c in CVE_RE.findall(f"{self.title} {self.summary} {self.link}")})
+
+    def full_text(self, plain=None):
+        """Message in everyday language. `plain` comes from explain(); falls back to basic wording."""
+        plain = plain or fallback_explanation(self)
+        label = self.LABELS.get(self.category, self.category)
+        lines = [f"{self.ICONS.get(self.category, '🔔')} *{label}*", f"*{plain['headline']}*", ""]
+        if self.category == "PATCH" and self.related:
+            lines.append(f"↪️ This is the fix for the earlier alert: {self.related}")
+            lines.append("")
+        lines.append(f"❓ *What's going on:* {plain['what']}")
+        if plain.get("who"):
+            lines.append(f"👥 *Who should care:* {plain['who']}")
+        if plain.get("risk"):
+            lines.append(f"💥 *What could happen:* {plain['risk']}")
+        steps = re.sub(r"\s+(?=\d\)\s)", "\n   ", plain["fix"].strip())  # one step per line
+        lines.append(f"🛠️ *What to do:*\n   {steps}" if "\n" in steps else f"🛠️ *What to do:* {steps}")
+        lines.append("")
         if self.link:
-            lines.append(f"🔗 {self.link}")
+            lines.append(f"🔗 More details: {self.link}")
+        tech = ", ".join(self.cves[:3])
+        if self.score:
+            tech = f"{tech} ({self.score})" if tech else self.score
+        lines.append(f"ℹ️ Source: {self.source}" + (f" · Technical ID: {tech}" if tech else ""))
         return "\n".join(lines)
 
-    def short_line(self):
-        return f"{self.ICONS.get(self.category, '•')} {clean(self.title, 140)} {self.link}".strip()
+
+# --------------------------------------------------------------------------- plain English
+PLAIN_PROMPT = """You turn security alerts into plain English for a busy person who is NOT technical.
+Reply with JSON only, with these keys:
+  "headline": what this is about in at most 12 simple words (name the product, no CVE numbers),
+  "what": 1-2 short sentences on what the problem is, in everyday words,
+  "who": 1 short sentence on who is affected (which product/version or which users),
+  "risk": 1 short sentence on what could happen if ignored (for an outage: what stops working),
+  "fix": 1-3 short, numbered, practical steps in everyday words.
+Rules: no jargon. If a technical term is unavoidable, explain it in brackets, e.g. "RCE (attackers can run their own programs on it)".
+Use only facts in the alert. If the alert gives no fix, say to install the latest update from the vendor and use the link for details.
+For an outage the fix is usually: nothing to install, wait, check the status page, and tell affected users."""
+
+
+def explain(alert, cfg):
+    """Ask GitHub Models (free in GitHub Actions via GITHUB_TOKEN) for a plain-English version."""
+    pc = cfg.get("plain_english", {})
+    token = env("GITHUB_TOKEN") or env("GH_MODELS_TOKEN")
+    if not pc.get("enabled", True) or not token:
+        return None
+    facts = (f"Type: {alert.category}\nProduct: {alert.product}\nTitle: {alert.title}\n"
+             f"Details: {clean(alert.summary, 1500)}\nFix info: {clean(alert.patch, 500)}\n"
+             f"Severity score: {alert.score}\nSource: {alert.source}")
+    if alert.related:
+        facts += f"\nThis is the fix for an earlier alert: {alert.related}"
+    try:
+        r = requests.post("https://models.github.ai/inference/chat/completions", timeout=40,
+                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                          json={"model": pc.get("model", "openai/gpt-4o-mini"), "temperature": 0.2,
+                                "response_format": {"type": "json_object"},
+                                "messages": [{"role": "system", "content": PLAIN_PROMPT},
+                                             {"role": "user", "content": facts}]})
+        r.raise_for_status()
+        text = r.json()["choices"][0]["message"]["content"]
+        data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
+        out = {k: clean(str(data.get(k, "")), 400) for k in ("headline", "what", "who", "risk", "fix")}
+        if out["headline"] and out["what"] and out["fix"]:
+            return out
+    except Exception as e:
+        log(f"Plain-English explanation failed, using basic wording: {e}")
+    return None
+
+
+def fallback_explanation(a):
+    """Simple wording used when the AI explanation isn't available."""
+    product = a.product or re.sub(r"\s*\[.*?\]\s*$", "", clean(a.title, 90))
+    fix = clean(a.patch, 300) if a.patch and not a.patch.startswith("No patch") else \
+        "Install the latest update from the vendor. The link below has the details."
+    if a.category == "ZERO-DAY":
+        return {"headline": f"Hackers are actively attacking {product}",
+                "what": f"There is a security hole in {product}, and criminals are already using it to break in.",
+                "who": f"Anyone using {product}.",
+                "risk": "Attackers could get into the system, steal data or plant ransomware.",
+                "fix": f"1) Check if you use {product}. 2) If yes, update it today. Vendor guidance: {fix}"}
+    if a.category == "CRITICAL CVE":
+        return {"headline": f"Serious security hole found in {product}",
+                "what": f"A serious weakness was found in {product}. No attacks are reported yet.",
+                "who": f"Anyone using {product}.",
+                "risk": "If attackers find it first, they could take over the system.",
+                "fix": f"1) Check if you use {product}. 2) Plan to update it soon. {fix}"}
+    if a.category == "OUTAGE":
+        return {"headline": clean(a.title, 90),
+                "what": f"{a.source.replace(' Status', '').replace(' Health', '')} is having problems right now.",
+                "who": "People and apps that depend on this service.",
+                "risk": "Things that rely on it may be slow or not work until it's fixed.",
+                "fix": "Nothing to install. Watch the status page, and let affected users know it's being fixed."}
+    return {"headline": f"A fix is out: {clean(a.title, 80)}",
+            "what": "The vendor has released an update that closes the security hole from the earlier alert.",
+            "who": "Anyone using the affected product.",
+            "risk": "Until you install it, the hole stays open.",
+            "fix": "Install the update. The link below has the exact steps."}
 
 
 # --------------------------------------------------------------------------- state
@@ -160,6 +256,7 @@ def src_cisa_kev(cfg):
             patch=patch,
             urgent=True,
             source="CISA KEV",
+            product=product,
         ))
     return out
 
@@ -216,6 +313,8 @@ def src_nvd(cfg, vendors):
             patch=patch_refs[0] if patch_refs else "No patch link listed yet – check vendor advisory",
             urgent=exploited or bool(matched) or c.get("all_critical_urgent", False),
             source="NVD",
+            product=", ".join(matched),
+            score=score,
         ))
     return out
 
@@ -288,6 +387,7 @@ def src_rss(cfg, vendors):
                 link=e.get("link", ""),
                 urgent=urgent,
                 source=feed["name"],
+                product=", ".join(vendor_hits),
             ))
     return out
 
@@ -442,20 +542,27 @@ def send_twilio(text):
     return ok
 
 
-def send_telegram(text):
-    """Telegram bot message (free). *bold* markers become HTML bold."""
+def send_telegram(text, reply_to=None):
+    """Telegram bot message (free). *bold* markers become HTML bold.
+    reply_to = {chat_id: message_id} makes the message a reply to an earlier alert.
+    Returns (ok, {chat_id: message_id of the new message})."""
     token, chat_ids = env("TELEGRAM_BOT_TOKEN"), env("TELEGRAM_CHAT_ID")
     url = f"https://api.telegram.org/bot{token}/sendMessage"
     body = re.sub(r"\*(.+?)\*", r"<b>\1</b>", html.escape(text[:3900], quote=False))
-    ok = True
+    ok, sent = True, {}
     for chat_id in [c.strip() for c in chat_ids.split(",") if c.strip()]:
-        r = requests.post(url, timeout=HTTP_TIMEOUT, json={
-            "chat_id": chat_id, "text": body, "parse_mode": "HTML",
-            "disable_web_page_preview": True})
+        payload = {"chat_id": chat_id, "text": body, "parse_mode": "HTML",
+                   "disable_web_page_preview": True}
+        if reply_to and reply_to.get(chat_id):
+            payload["reply_parameters"] = {"message_id": reply_to[chat_id],
+                                           "allow_sending_without_reply": True}
+        r = requests.post(url, timeout=HTTP_TIMEOUT, json=payload)
         if r.status_code >= 300:
             log(f"Telegram error for {chat_id}: {r.status_code} {r.text[:300]}")
             ok = False
-    return ok
+        else:
+            sent[chat_id] = r.json().get("result", {}).get("message_id")
+    return ok, sent
 
 
 def send_teams(text):
@@ -475,9 +582,11 @@ def send_teams(text):
     return True
 
 
-def deliver(text, dry_run=False):
+def deliver(text, dry_run=False, reply_to=None, sent_ids=None):
+    """Send to every configured channel. Telegram message ids are written into sent_ids."""
     if dry_run:
-        print("\n----- WOULD SEND -----\n" + text + "\n----------------------")
+        print("\n----- WOULD SEND" + (" (as a reply)" if reply_to else "") + " -----\n"
+              + text + "\n----------------------")
         return True
     provider = env("WHATSAPP_PROVIDER", "meta").lower()
     ok_wa = True
@@ -485,7 +594,9 @@ def deliver(text, dry_run=False):
         ok_wa = send_twilio(text) if provider == "twilio" else send_meta(text)
     ok_tg = True
     if env("TELEGRAM_BOT_TOKEN") and env("TELEGRAM_CHAT_ID"):
-        ok_tg = send_telegram(text)
+        ok_tg, ids = send_telegram(text, reply_to)
+        if sent_ids is not None:
+            sent_ids.update(ids)
     ok_teams = send_teams(text)
     return ok_wa and ok_tg and ok_teams  # retry next run if any channel failed
 
@@ -550,23 +661,23 @@ def main():
         ok = deliver("✅ Cyber Alert Bot test message – delivery works.", args.dry_run)
         sys.exit(0 if ok else 1)
 
+    send_cats = set(cfg.get("send_categories", ["ZERO-DAY", "CRITICAL CVE", "OUTAGE"]))
+
     if args.preview:
-        # Send one real recent item per category so you can see the format.
+        # Send one real recent item per message type so you can see the format.
         # Does not touch state, so normal alerting is unaffected.
         alerts = collect(cfg)
         picked, cats = [], set()
         for a in alerts:
-            if a.category not in cats:
+            if a.category in send_cats | {"PATCH"} and a.category not in cats:
                 cats.add(a.category)
                 picked.append(a)
         deliver(f"👀 PREVIEW – {len(picked)} sample alert(s) built from real recent items "
-                f"(one per type), plus a sample digest. Real alerts don't have this header.",
-                args.dry_run)
+                f"(one per type). Real alerts don't have this header.", args.dry_run)
         for a in picked:
-            deliver(a.full_text(), args.dry_run)
-        if alerts:
-            deliver("📋 *Security update – sample digest*\n"
-                    + "\n".join(a.short_line() for a in alerts[:6]), args.dry_run)
+            if a.category == "PATCH":
+                a.related = "(sample) the zero-day / critical alert this fix belongs to"
+            deliver(a.full_text(explain(a, cfg)), args.dry_run)
         return
 
     state = load_state()
@@ -604,28 +715,49 @@ def main():
         log(f"New source(s) seeded silently: {', '.join(sorted(fresh))}")
     state["known_sources"] = sorted(set(state.get("known_sources", [])) | set(configured))
 
+    # CVEs we've already alerted on: {CVE: {"ts", "title", "tg": {chat_id: message_id}}}.
+    # Patch messages are only sent when they fix one of these, as a reply to that alert.
+    if "alerted" not in state:  # upgrade: treat CVEs sent before this version as alerted
+        state["alerted"] = {uid.split(":", 1)[1].upper(): {"ts": ts, "title": uid.split(":", 1)[1].upper(), "tg": {}}
+                            for uid, ts in state["seen"].items() if uid.startswith(("kev:", "nvd:"))}
+    alerted = state["alerted"]
+
     max_urgent = cfg.get("max_urgent_per_run", 8)
-    urgent = [a for a in new if a.urgent]
-    digest = [a for a in new if not a.urgent] + urgent[max_urgent:]
-    urgent = urgent[:max_urgent]
-
-    for a in urgent:
-        if deliver(a.full_text(), args.dry_run):
+    to_send = [a for a in new if a.urgent and a.category in send_cats]
+    patches = [a for a in new if a.category == "PATCH"]
+    for a in new:  # everything else (news round-up, end of support, minor items) is dropped
+        if a not in to_send and a not in patches:
             state["seen"][a.uid] = now
 
-    if digest and cfg.get("send_digest", True):
-        lines = [a.short_line() for a in digest[: cfg.get("max_digest_items", 15)]]
-        extra = len(digest) - len(lines)
-        msg = f"📋 *Security update – {len(digest)} new item(s)*\n" + "\n".join(lines)
-        if extra > 0:
-            msg += f"\n…and {extra} more"
-        if deliver(msg, args.dry_run):
-            for a in digest:
-                state["seen"][a.uid] = now
-    elif digest:
-        for a in digest:
+    sent = 0
+    for a in to_send:
+        # Same story from a second site (news/advisory) about a CVE we already alerted on: skip it.
+        if a.source not in ("CISA KEV", "NVD") and a.cves and all(c in alerted for c in a.cves):
             state["seen"][a.uid] = now
+            continue
+        if sent >= max_urgent:
+            break  # the rest stay unseen and go out next run
+        plain = explain(a, cfg)
+        ids = {}
+        if deliver(a.full_text(plain), args.dry_run, sent_ids=ids):
+            state["seen"][a.uid] = now
+            sent += 1
+            headline = (plain or fallback_explanation(a))["headline"]
+            for c in a.cves:
+                alerted[c] = {"ts": now, "title": headline, "tg": ids}
 
+    if cfg.get("patch_followups", True):
+        for p in patches:
+            hits = [c for c in p.cves if c in alerted]
+            if not hits:
+                continue  # not tied to one of our alerts (yet): stay unseen, re-checked next run
+            rec = alerted[hits[0]]
+            p.related = f"{rec['title']} ({', '.join(hits[:3])})"
+            if deliver(p.full_text(explain(p, cfg)), args.dry_run, reply_to=rec.get("tg")):
+                state["seen"][p.uid] = now
+
+    cutoff = now - cfg.get("patch_followup_days", 30) * 86400
+    state["alerted"] = {k: v for k, v in alerted.items() if v["ts"] >= cutoff}
     if not args.dry_run:
         save_state(state)
 

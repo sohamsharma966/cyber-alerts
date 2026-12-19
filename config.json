@@ -1,5 +1,5 @@
 {
-  "_help": "watch_vendors = products you use. Critical CVEs that mention them are sent instantly; others go to the digest. Leave the list empty to get every critical CVE (noisy).",
+  "_help": "watch_vendors = products you use. Critical CVEs that mention them are sent instantly. send_categories = message types you get (ZERO-DAY, CRITICAL CVE, OUTAGE); everything else is dropped. Patch messages are sent only when they fix a CVE you were alerted about, as a reply to that alert. plain_english rewrites every alert in everyday language using GitHub Models (free, no key needed in GitHub Actions).",
   "watch_vendors": [
     "Microsoft",
     "Windows",
@@ -98,8 +98,17 @@
     ]
   },
   "max_urgent_per_run": 8,
-  "send_digest": true,
-  "max_digest_items": 15,
+  "send_categories": [
+    "ZERO-DAY",
+    "CRITICAL CVE",
+    "OUTAGE"
+  ],
+  "patch_followups": true,
+  "patch_followup_days": 30,
+  "plain_english": {
+    "enabled": true,
+    "model": "openai/gpt-4o-mini"
+  },
   "sources": {
     "cisa_kev": {
       "enabled": true,
