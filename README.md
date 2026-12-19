@@ -9,16 +9,16 @@ Every 5 minutes, GitHub Actions checks these sources and sends new alerts to Tel
 - Cloud status pages (Azure, AWS, Cloudflare, GitHub, Google Cloud, Palo Alto)
 
 ## What you get
-One message per alert, written in plain English: what's going on, who should care, what could happen, and what to do.
+One message per alert, in simple English with standard security terms. Each message has a title with the CVE, a severity line (CVSS, CISA KEV), and these sections: Vulnerability, Affected, Impact and Remediation. It ends with the advisory link and the CISA deadline.
 
-- 🚨 **Zero-day:** hackers are already using this security hole.
-- 🔴 **Critical security hole:** a serious hole in a product you watch, with no attacks seen yet.
+- 🚨 **Zero-day:** a vulnerability that attackers are actively exploiting.
+- 🔴 **Critical CVE:** a critical vulnerability in a product you watch, with no exploitation seen yet.
 - ⚠️ **Outage:** an important cloud service is down.
-- 🩹 **Fix available:** only sent when it fixes a zero-day or critical hole you were already alerted about. In Telegram it arrives as a reply to that alert.
+- 🩹 **Fix available:** only sent when it fixes a zero-day or critical CVE you were already alerted about. In Telegram it arrives as a reply to that alert.
 
 Everything else, including general news, end-of-support notices and the old "Security update" round-up, is no longer sent.
 
-**Plain-English wording:** the bot uses GitHub Models, GitHub's free AI, through the workflow's built-in token (`models: read` permission), so no extra key is needed. If the AI is unavailable, simpler built-in wording is used.
+**Wording:** the bot uses GitHub Models, GitHub's free AI, through the workflow's built-in token (`models: read` permission), so no extra key is needed. If the AI is unavailable, simpler built-in wording is used.
 
 **Duplicates:** the bot records what it has already sent in state/seen.json, so you never get the same item twice. When a second site covers a CVE you were already alerted about, that story is skipped.
 

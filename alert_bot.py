@@ -91,66 +91,142 @@ def http_get(url, **kw):
 CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.I)
 
 
+def cvss_from_nvd(cve_id):
+    """Look up the CVSS score of one CVE (used for KEV alerts, which have no score). '' on failure."""
+    try:
+        headers = {"apiKey": env("NVD_API_KEY")} if env("NVD_API_KEY") else {}
+        data = http_get("https://services.nvd.nist.gov/rest/json/cves/2.0",
+                        params={"cveId": cve_id}, headers=headers).json()
+        metrics = data["vulnerabilities"][0]["cve"].get("metrics", {})
+        for key in ("cvssMetricV40", "cvssMetricV31", "cvssMetricV30"):
+            if metrics.get(key):
+                return f"CVSS {metrics[key][0]['cvssData'].get('baseScore')}"
+    except Exception as e:
+        log(f"CVSS lookup for {cve_id} failed: {e}")
+    return ""
+
+
+def severity_word(score):
+    m = re.search(r"[\d.]+", score or "")
+    if not m:
+        return ""
+    s = float(m.group(0))
+    return "Critical" if s >= 9 else "High" if s >= 7 else "Medium" if s >= 4 else "Low"
+
+
 class Alert:
     def __init__(self, uid, category, title, summary="", link="", patch="", urgent=False, source="",
-                 product="", score=""):
+                 product="", score="", advisory="", deadline=""):
         self.uid, self.category, self.title = uid, category, title
         self.summary, self.link, self.patch = summary, link, patch
         self.urgent, self.source = urgent, source
         self.product, self.score = product, score
+        self.advisory, self.deadline = advisory, deadline  # vendor advisory link, CISA due date
         self.related = None  # for PATCH follow-ups: the earlier alert this fix belongs to
 
     ICONS = {"ZERO-DAY": "🚨", "CRITICAL CVE": "🔴", "PATCH": "🩹", "NEWS": "📰", "OUTAGE": "⚠️",
              "END OF SUPPORT": "🗓️"}
-    LABELS = {"ZERO-DAY": "ZERO-DAY – hackers are already using this",
-              "CRITICAL CVE": "CRITICAL SECURITY HOLE – no attacks seen yet",
-              "OUTAGE": "OUTAGE – a service is down or having problems",
-              "PATCH": "FIX AVAILABLE"}
 
     @property
     def cves(self):
         return sorted({c.upper() for c in CVE_RE.findall(f"{self.title} {self.summary} {self.link}")})
 
-    def full_text(self, plain=None):
-        """Message in everyday language. `plain` comes from explain(); falls back to basic wording."""
-        plain = plain or fallback_explanation(self)
-        label = self.LABELS.get(self.category, self.category)
-        lines = [f"{self.ICONS.get(self.category, '🔔')} *{label}*", f"*{plain['headline']}*", ""]
+    def label(self):
+        if self.category == "ZERO-DAY":
+            return "ZERO-DAY – actively exploited"
+        if self.category == "CRITICAL CVE":
+            return "CRITICAL CVE – no exploitation seen yet"
+        if self.category == "OUTAGE":
+            service = self.product or re.sub(r"\s*(Status|Health)$", "", self.source)
+            return f"OUTAGE – {service}"
+        if self.category == "PATCH":
+            return "PATCH RELEASED"
+        return self.category
+
+    def severity_line(self):
+        if self.category not in ("ZERO-DAY", "CRITICAL CVE"):
+            return ""
+        parts = [p for p in (severity_word(self.score), self.score) if p]
+        if self.source == "CISA KEV":
+            parts.append("Listed in CISA KEV")
+        elif self.category == "CRITICAL CVE":
+            parts.append("No public exploit yet")
+        return " · ".join(parts)
+
+    def full_text(self, msg=None):
+        """The Telegram message. `msg` comes from explain(); falls back to basic wording."""
+        msg = msg or fallback_explanation(self)
+        title = msg["headline"]
+        if self.cves and self.category in ("ZERO-DAY", "CRITICAL CVE") and self.cves[0] not in title:
+            title += f" ({', '.join(self.cves[:2])})"
+        lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.label()}*", f"*{title}*"]
+        if self.severity_line():
+            lines.append(f"*Severity:* {self.severity_line()}")
         if self.category == "PATCH" and self.related:
-            lines.append(f"↪️ This is the fix for the earlier alert: {self.related}")
-            lines.append("")
-        lines.append(f"❓ *What's going on:* {plain['what']}")
-        if plain.get("who"):
-            lines.append(f"👥 *Who should care:* {plain['who']}")
-        if plain.get("risk"):
-            lines.append(f"💥 *What could happen:* {plain['risk']}")
-        steps = re.sub(r"\s+(?=\d\)\s)", "\n   ", plain["fix"].strip())  # one step per line
-        lines.append(f"🛠️ *What to do:*\n   {steps}" if "\n" in steps else f"🛠️ *What to do:* {steps}")
+            lines.append(f"↪️ Fix for the earlier alert: {self.related}")
         lines.append("")
-        if self.link:
-            lines.append(f"🔗 More details: {self.link}")
-        tech = ", ".join(self.cves[:3])
-        if self.score:
-            tech = f"{tech} ({self.score})" if tech else self.score
-        lines.append(f"ℹ️ Source: {self.source}" + (f" · Technical ID: {tech}" if tech else ""))
-        return "\n".join(lines)
+
+        if self.category == "OUTAGE":
+            sections = [("🔍", "Status", msg.get("vulnerability")), ("🎯", "Affected", msg.get("affected")),
+                        ("🛠️", "Action", msg.get("remediation"))]
+        elif self.category == "PATCH":
+            sections = [("🔍", "Fix", msg.get("vulnerability")), ("🛠️", "Action", msg.get("remediation"))]
+        else:
+            sections = [("🔍", "Vulnerability", msg.get("vulnerability")), ("🎯", "Affected", msg.get("affected")),
+                        ("💥", "Impact", msg.get("impact")), ("🛠️", "Remediation", msg.get("remediation"))]
+        for icon, name, value in sections:
+            if not value:
+                continue
+            if isinstance(value, list):
+                steps = "\n".join(f" {i}) {re.sub(r'^\s*\d+[.)]\s*', '', s)}" for i, s in enumerate(value, 1))
+                lines.append(f"{icon} *{name}:*\n{steps}")
+            else:
+                lines.append(f"{icon} *{name}:* {value}")
+            lines.append("")
+
+        advisory = self.advisory or self.link
+        if advisory:
+            lines.append(f"🔗 Advisory: {advisory}")
+        if self.deadline:
+            try:
+                due = dt.date.fromisoformat(self.deadline).strftime("%d %b %Y")
+            except ValueError:
+                due = self.deadline
+            lines.append(f"⏰ CISA deadline: {due}")
+        lines.append(f"ℹ️ Source: {self.source}")
+        return "\n".join(lines).strip()
 
 
-# --------------------------------------------------------------------------- plain English
-PLAIN_PROMPT = """You turn security alerts into plain English for a busy person who is NOT technical.
+# --------------------------------------------------------------------------- message writing
+STYLE_PROMPT = """You write security alerts for an IT/security person whose first language is not English.
+Write in short, simple English sentences. Do not use idioms or fancy words
+(for example: booby-trapped, malformed, crafted, deserialization, heap overflow, leverage, threat actor).
+Instead, say plainly what the bug lets an attacker do.
+Common security terms are fine: RCE, CVE, CVSS, patch, VPN, firewall, admin, kernel, ransomware, phishing,
+privilege escalation, authentication bypass. If you use a less common term, explain it in a few simple words.
+Use only facts from the alert. Never invent version numbers, dates or links. If the fixed version is not given,
+say "Update to the fixed version listed in the advisory".
+
 Reply with JSON only, with these keys:
-  "headline": what this is about in at most 12 simple words (name the product, no CVE numbers),
-  "what": 1-2 short sentences on what the problem is, in everyday words,
-  "who": 1 short sentence on who is affected (which product/version or which users),
-  "risk": 1 short sentence on what could happen if ignored (for an outage: what stops working),
-  "fix": 1-3 short, numbered, practical steps in everyday words.
-Rules: no jargon. If a technical term is unavoidable, explain it in brackets, e.g. "RCE (attackers can run their own programs on it)".
-Use only facts in the alert. If the alert gives no fix, say to install the latest update from the vendor and use the link for details.
-For an outage the fix is usually: nothing to install, wait, check the status page, and tell affected users."""
+  "headline": "<Vendor Product> – <short type of problem>", max 10 words, no CVE number.
+              Examples: "Fortinet FortiGate – RCE without login in SSL-VPN",
+              "Windows – privilege escalation in the kernel", "Azure Front Door – connectivity issues".
+  "vulnerability": 3-4 short sentences.
+      For ZERO-DAY / CRITICAL CVE: (1) what the affected part is and what it is used for,
+      (2) what the bug is, in simple words, (3) how an attacker uses it and whether a login is needed,
+      (4) for a zero-day, that attackers are already using it.
+      For OUTAGE: the current status (investigating / identified / fixing) and what users see.
+      For PATCH: what the fix is (which versions) and which problem it closes.
+  "affected": 1 sentence: which products, versions or settings are affected (or who is affected by an outage).
+  "impact": 1-2 sentences: what an attacker can do after using the bug.
+  "remediation": a list of 2-4 short, practical steps, most important first: update to the fixed version,
+      a workaround if one is given, how to check if you were already hacked.
+      For OUTAGE: start with "Nothing to patch", then monitor the status page, tell affected users,
+      move to a backup if possible. For PATCH: install it, then how to check it is installed."""
 
 
 def explain(alert, cfg):
-    """Ask GitHub Models (free in GitHub Actions via GITHUB_TOKEN) for a plain-English version."""
+    """Ask GitHub Models (free in GitHub Actions via GITHUB_TOKEN) to write the message."""
     pc = cfg.get("plain_english", {})
     token = env("GITHUB_TOKEN") or env("GH_MODELS_TOKEN")
     if not pc.get("enabled", True) or not token:
@@ -165,47 +241,53 @@ def explain(alert, cfg):
                           headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
                           json={"model": pc.get("model", "openai/gpt-4o-mini"), "temperature": 0.2,
                                 "response_format": {"type": "json_object"},
-                                "messages": [{"role": "system", "content": PLAIN_PROMPT},
+                                "messages": [{"role": "system", "content": STYLE_PROMPT},
                                              {"role": "user", "content": facts}]})
         r.raise_for_status()
         text = r.json()["choices"][0]["message"]["content"]
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
-        out = {k: clean(str(data.get(k, "")), 400) for k in ("headline", "what", "who", "risk", "fix")}
-        if out["headline"] and out["what"] and out["fix"]:
+        out = {k: clean(str(data.get(k, "")), 700) for k in ("headline", "vulnerability", "affected", "impact")}
+        steps = data.get("remediation") or []
+        if isinstance(steps, str):
+            steps = [s for s in re.split(r"\s*(?:\d+[.)])\s+", steps) if s.strip()] or [steps]
+        out["remediation"] = [clean(str(s), 300) for s in steps][:5]
+        if out["headline"] and out["vulnerability"] and out["remediation"]:
             return out
     except Exception as e:
-        log(f"Plain-English explanation failed, using basic wording: {e}")
+        log(f"AI wording failed, using basic wording: {e}")
     return None
 
 
 def fallback_explanation(a):
-    """Simple wording used when the AI explanation isn't available."""
+    """Basic wording used when the AI is not available."""
     product = a.product or re.sub(r"\s*\[.*?\]\s*$", "", clean(a.title, 90))
-    fix = clean(a.patch, 300) if a.patch and not a.patch.startswith("No patch") else \
-        "Install the latest update from the vendor. The link below has the details."
-    if a.category == "ZERO-DAY":
-        return {"headline": f"Hackers are actively attacking {product}",
-                "what": f"There is a security hole in {product}, and criminals are already using it to break in.",
-                "who": f"Anyone using {product}.",
-                "risk": "Attackers could get into the system, steal data or plant ransomware.",
-                "fix": f"1) Check if you use {product}. 2) If yes, update it today. Vendor guidance: {fix}"}
-    if a.category == "CRITICAL CVE":
-        return {"headline": f"Serious security hole found in {product}",
-                "what": f"A serious weakness was found in {product}. No attacks are reported yet.",
-                "who": f"Anyone using {product}.",
-                "risk": "If attackers find it first, they could take over the system.",
-                "fix": f"1) Check if you use {product}. 2) Plan to update it soon. {fix}"}
+    vendor_fix = clean(a.patch, 300) if a.patch and not a.patch.startswith("No patch") else ""
+    if a.category in ("ZERO-DAY", "CRITICAL CVE"):
+        name = re.sub(r"^CVE-\d{4}-\d+\s*[–-]\s*", "", clean(a.title, 120))
+        name = re.sub(r"\s*\[.*?\]\s*$", "", name)
+        if a.source == "CISA KEV" and ":" in name:  # "Vendor Product: Vendor Product X Vulnerability"
+            name = f"{product} – {name.split(':', 1)[1].replace(product, '').strip()}"
+        elif a.source == "NVD":
+            name = f"{product or 'Watched product'} – critical vulnerability"
+        exploited = " Attackers are already using this bug." if a.category == "ZERO-DAY" else ""
+        steps = ["Update to the fixed version listed in the advisory."]
+        if vendor_fix:
+            steps.append(f"Vendor guidance: {vendor_fix}")
+        steps.append("Check logs for unknown admin logins or changes.")
+        return {"headline": name if len(name) < 90 else f"{product} – security vulnerability",
+                "vulnerability": clean(a.summary, 500) + exploited,
+                "affected": f"{product}." if product else "",
+                "impact": "",
+                "remediation": steps}
     if a.category == "OUTAGE":
         return {"headline": clean(a.title, 90),
-                "what": f"{a.source.replace(' Status', '').replace(' Health', '')} is having problems right now.",
-                "who": "People and apps that depend on this service.",
-                "risk": "Things that rely on it may be slow or not work until it's fixed.",
-                "fix": "Nothing to install. Watch the status page, and let affected users know it's being fixed."}
-    return {"headline": f"A fix is out: {clean(a.title, 80)}",
-            "what": "The vendor has released an update that closes the security hole from the earlier alert.",
-            "who": "Anyone using the affected product.",
-            "risk": "Until you install it, the hole stays open.",
-            "fix": "Install the update. The link below has the exact steps."}
+                "vulnerability": clean(a.summary, 400) or "The service is having problems.",
+                "affected": "Apps and users that depend on this service.",
+                "remediation": ["Nothing to patch.", "Watch the status page.",
+                                "Tell affected users it is a provider problem."]}
+    return {"headline": clean(a.title, 90),
+            "vulnerability": clean(a.summary, 400) or "The vendor released a fix.",
+            "remediation": ["Install the update.", "Check that the new version is running."]}
 
 
 # --------------------------------------------------------------------------- state
@@ -250,13 +332,15 @@ def src_cisa_kev(cfg):
             uid=f"kev:{v['cveID']}",
             category="ZERO-DAY",
             title=f"{v['cveID']} – {product}: {v.get('vulnerabilityName', '')}",
-            summary=f"{v.get('shortDescription', '')} (Added to KEV {v.get('dateAdded')}, "
-                    f"federal due date {v.get('dueDate')}{ransomware})",
+            summary=v.get("shortDescription", "")
+                    + (" This bug is known to be used in ransomware attacks." if ransomware else ""),
             link=f"https://nvd.nist.gov/vuln/detail/{v['cveID']}",
             patch=patch,
             urgent=True,
             source="CISA KEV",
             product=product,
+            advisory=notes_links[0] if notes_links else "",
+            deadline=v.get("dueDate", ""),
         ))
     return out
 
@@ -315,6 +399,7 @@ def src_nvd(cfg, vendors):
             source="NVD",
             product=", ".join(matched),
             score=score,
+            advisory=patch_refs[0] if patch_refs else "",
         ))
     return out
 
@@ -737,6 +822,8 @@ def main():
             continue
         if sent >= max_urgent:
             break  # the rest stay unseen and go out next run
+        if a.source == "CISA KEV" and not a.score and a.cves:
+            a.score = cvss_from_nvd(a.cves[0])  # KEV has no score; NVD does
         plain = explain(a, cfg)
         ids = {}
         if deliver(a.full_text(plain), args.dry_run, sent_ids=ids):
@@ -752,7 +839,7 @@ def main():
             if not hits:
                 continue  # not tied to one of our alerts (yet): stay unseen, re-checked next run
             rec = alerted[hits[0]]
-            p.related = f"{rec['title']} ({', '.join(hits[:3])})"
+            p.related = rec["title"] if hits[0] in rec["title"] else f"{rec['title']} ({', '.join(hits[:3])})"
             if deliver(p.full_text(explain(p, cfg)), args.dry_run, reply_to=rec.get("tg")):
                 state["seen"][p.uid] = now
 
