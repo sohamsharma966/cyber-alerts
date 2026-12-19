@@ -1,9 +1,12 @@
 name: cyber-alerts
 
+# How it runs: one job stays on for about 5.5 hours and checks every 5 minutes,
+# then starts the next job itself. GitHub's own schedule is unreliable (it ran only
+# 2-5 times a day), so it is kept just as a backup that restarts the chain if it stops.
 on:
   schedule:
-    - cron: "3-58/5 * * * *"   # every 5 min, offset from :00 (GitHub delays top-of-hour runs)
-  workflow_dispatch:         # "Run workflow" button for manual tests
+    - cron: "17 * * * *"     # backup: hourly; does nothing while a check loop is running
+  workflow_dispatch:         # "Run workflow" button; also used by the loop to start the next run
     inputs:
       preview:
         description: "Preview: send sample alerts (one per type) to see the format"
@@ -11,16 +14,42 @@ on:
         default: false
 
 permissions:
-  contents: write            # needed to save state/seen.json back to the repo
+  contents: write            # save state/seen.json back to the repo
+  actions: write             # let the loop start the next run
 
+# Only one check loop at a time. Previews have their own lane so they never wait behind it.
 concurrency:
-  group: cyber-alerts
+  group: cyber-alerts-${{ inputs.preview && 'preview' || 'loop' }}
   cancel-in-progress: false
+
+env:
+  CHECK_EVERY_MINUTES: 5
+  LOOP_MINUTES: 330          # 5.5 h; a job may run up to 6 h
 
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: ${{ inputs.preview && 6 || 350 }}
+    env:
+      WHATSAPP_PROVIDER:     ${{ secrets.WHATSAPP_PROVIDER }}
+      WHATSAPP_TO:           ${{ secrets.WHATSAPP_TO }}
+      META_TOKEN:            ${{ secrets.META_TOKEN }}
+      META_PHONE_NUMBER_ID:  ${{ secrets.META_PHONE_NUMBER_ID }}
+      META_TEMPLATE_NAME:    ${{ secrets.META_TEMPLATE_NAME }}
+      META_TEMPLATE_LANG:    ${{ secrets.META_TEMPLATE_LANG }}
+      META_MODE:             ${{ secrets.META_MODE }}
+      TWILIO_ACCOUNT_SID:    ${{ secrets.TWILIO_ACCOUNT_SID }}
+      TWILIO_AUTH_TOKEN:     ${{ secrets.TWILIO_AUTH_TOKEN }}
+      TWILIO_WHATSAPP_FROM:  ${{ secrets.TWILIO_WHATSAPP_FROM }}
+      TWILIO_CONTENT_SID:    ${{ secrets.TWILIO_CONTENT_SID }}
+      TEAMS_WEBHOOK_URL:     ${{ secrets.TEAMS_WEBHOOK_URL }}
+      NVD_API_KEY:           ${{ secrets.NVD_API_KEY }}
+      TELEGRAM_BOT_TOKEN:    ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID:      ${{ secrets.TELEGRAM_CHAT_ID }}
+      M365_TENANT_ID:        ${{ secrets.M365_TENANT_ID }}
+      M365_CLIENT_ID:        ${{ secrets.M365_CLIENT_ID }}
+      M365_CLIENT_SECRET:    ${{ secrets.M365_CLIENT_SECRET }}
+      GEMINI_API_KEY:        ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -31,32 +60,35 @@ jobs:
 
       - run: pip install -r requirements.txt
 
-      - name: Check feeds and send alerts
-        env:
-          WHATSAPP_PROVIDER:     ${{ secrets.WHATSAPP_PROVIDER }}
-          WHATSAPP_TO:           ${{ secrets.WHATSAPP_TO }}
-          META_TOKEN:            ${{ secrets.META_TOKEN }}
-          META_PHONE_NUMBER_ID:  ${{ secrets.META_PHONE_NUMBER_ID }}
-          META_TEMPLATE_NAME:    ${{ secrets.META_TEMPLATE_NAME }}
-          META_TEMPLATE_LANG:    ${{ secrets.META_TEMPLATE_LANG }}
-          META_MODE:             ${{ secrets.META_MODE }}
-          TWILIO_ACCOUNT_SID:    ${{ secrets.TWILIO_ACCOUNT_SID }}
-          TWILIO_AUTH_TOKEN:     ${{ secrets.TWILIO_AUTH_TOKEN }}
-          TWILIO_WHATSAPP_FROM:  ${{ secrets.TWILIO_WHATSAPP_FROM }}
-          TWILIO_CONTENT_SID:    ${{ secrets.TWILIO_CONTENT_SID }}
-          TEAMS_WEBHOOK_URL:     ${{ secrets.TEAMS_WEBHOOK_URL }}
-          NVD_API_KEY:           ${{ secrets.NVD_API_KEY }}
-          TELEGRAM_BOT_TOKEN:    ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID:      ${{ secrets.TELEGRAM_CHAT_ID }}
-          M365_TENANT_ID:        ${{ secrets.M365_TENANT_ID }}
-          M365_CLIENT_ID:        ${{ secrets.M365_CLIENT_ID }}
-          M365_CLIENT_SECRET:    ${{ secrets.M365_CLIENT_SECRET }}
-          GEMINI_API_KEY:        ${{ secrets.GEMINI_API_KEY }}
-        run: python alert_bot.py ${{ inputs.preview && '--preview' || '' }}
+      - name: Preview (send sample alerts once)
+        if: ${{ inputs.preview }}
+        run: python alert_bot.py --preview
 
-      - name: Save state (so you never get the same alert twice)
+      - name: Check feeds every 5 minutes (about 5.5 hours)
+        if: ${{ !inputs.preview }}
         run: |
           git config user.name  "cyber-alert-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add state/seen.json
-          git diff --cached --quiet || (git commit -m "update alert state [skip ci]" && git push)
+          end=$(( $(date +%s) + LOOP_MINUTES * 60 ))
+          step=$(( CHECK_EVERY_MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            started=$(date +%s)
+            # pick up code/config changes and the latest saved state
+            git pull --rebase --quiet origin main || echo "pull failed, using local copy"
+            python alert_bot.py || echo "check failed, will retry next round"
+            git add state/seen.json
+            if ! git diff --cached --quiet; then
+              git commit --quiet -m "update alert state [skip ci]"
+              for i in 1 2 3; do
+                git push --quiet origin HEAD:main && break
+                git pull --rebase --quiet origin main
+              done
+            fi
+            sleep $(( step - ( $(date +%s) - started ) % step ))
+          done
+
+      - name: Start the next check loop
+        if: ${{ always() && !inputs.preview && !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/actions/workflows/cyber-alerts.yml/dispatches" -f ref=main
