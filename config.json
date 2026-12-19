@@ -1,5 +1,5 @@
 {
-  "_help": "watch_vendors = products you use. Critical CVEs that mention them are sent instantly. send_categories = message types you get (ZERO-DAY, CRITICAL CVE, OUTAGE); everything else is dropped. Patch messages are sent only when they fix a CVE you were alerted about, as a reply to that alert. plain_english rewrites every alert in everyday language using GitHub Models (free, no key needed in GitHub Actions).",
+  "_help": "watch_vendors = products you use. Critical CVEs that mention them are sent instantly. send_categories = message types you get (ZERO-DAY, CRITICAL CVE, OUTAGE); everything else is dropped. Patch messages are sent only when they fix a CVE you were alerted about, as a reply to that alert. ai = the AI that writes each alert in simple English (Google Gemini by default; needs the GEMINI_API_KEY secret).",
   "watch_vendors": [
     "Microsoft",
     "Windows",
@@ -105,9 +105,11 @@
   ],
   "patch_followups": true,
   "patch_followup_days": 30,
-  "plain_english": {
+  "ai": {
     "enabled": true,
-    "model": "openai/gpt-4o-mini"
+    "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+    "model": "gemini-3.8-flash",
+    "reasoning_effort": "low"
   },
   "sources": {
     "cisa_kev": {

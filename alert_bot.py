@@ -226,34 +226,42 @@ Reply with JSON only, with these keys:
 
 
 def explain(alert, cfg):
-    """Ask GitHub Models (free in GitHub Actions via GITHUB_TOKEN) to write the message."""
-    pc = cfg.get("plain_english", {})
-    token = env("GITHUB_TOKEN") or env("GH_MODELS_TOKEN")
-    if not pc.get("enabled", True) or not token:
+    """Ask the AI (Google Gemini by default, any OpenAI-compatible API works) to write the message."""
+    ai = cfg.get("ai", {})
+    key = env("AI_API_KEY") or env("GEMINI_API_KEY")
+    if not ai.get("enabled", True) or not key:
         return None
     facts = (f"Type: {alert.category}\nProduct: {alert.product}\nTitle: {alert.title}\n"
              f"Details: {clean(alert.summary, 1500)}\nFix info: {clean(alert.patch, 500)}\n"
              f"Severity score: {alert.score}\nSource: {alert.source}")
     if alert.related:
         facts += f"\nThis is the fix for an earlier alert: {alert.related}"
+    body = {"model": ai.get("model", "gemini-3.8-flash"), "temperature": 0.2,
+            "response_format": {"type": "json_object"},
+            "messages": [{"role": "system", "content": STYLE_PROMPT}, {"role": "user", "content": facts}]}
+    if ai.get("reasoning_effort"):
+        body["reasoning_effort"] = ai["reasoning_effort"]
+    url = ai.get("url", "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
     try:
-        r = requests.post("https://models.github.ai/inference/chat/completions", timeout=40,
-                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                          json={"model": pc.get("model", "openai/gpt-4o-mini"), "temperature": 0.2,
-                                "response_format": {"type": "json_object"},
-                                "messages": [{"role": "system", "content": STYLE_PROMPT},
-                                             {"role": "user", "content": facts}]})
+        for attempt in range(2):
+            r = requests.post(url, json=body, timeout=60,
+                              headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
+            if r.status_code == 400 and attempt == 0:  # some models reject response_format: retry without
+                body.pop("response_format", None)
+                continue
+            break
         if r.status_code >= 300 or not r.text.strip().startswith("{"):
-            raise RuntimeError(f"HTTP {r.status_code}, type {r.headers.get('content-type')}: {r.text[:300]!r}")
+            raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]!r}")
         text = r.json()["choices"][0]["message"]["content"]
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
         out = {k: clean(str(data.get(k, "")), 700) for k in ("headline", "vulnerability", "affected", "impact")}
         steps = data.get("remediation") or []
         if isinstance(steps, str):
-            steps = [s for s in re.split(r"\s*(?:\d+[.)])\s+", steps) if s.strip()] or [steps]
-        out["remediation"] = [clean(str(s), 300) for s in steps][:5]
+            steps = [x for x in re.split(r"\s*(?:\d+[.)])\s+", steps) if x.strip()] or [steps]
+        out["remediation"] = [clean(str(x), 300) for x in steps][:5]
         if out["headline"] and out["vulnerability"] and out["remediation"]:
             return out
+        raise RuntimeError(f"incomplete answer: {text[:200]!r}")
     except Exception as e:
         log(f"AI wording failed, using basic wording: {e}")
     return None

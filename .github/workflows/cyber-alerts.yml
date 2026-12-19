@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: write            # needed to save state/seen.json back to the repo
-  models: read               # free GitHub Models AI, used to write alerts in plain English
 
 concurrency:
   group: cyber-alerts
@@ -52,7 +51,7 @@ jobs:
           M365_TENANT_ID:        ${{ secrets.M365_TENANT_ID }}
           M365_CLIENT_ID:        ${{ secrets.M365_CLIENT_ID }}
           M365_CLIENT_SECRET:    ${{ secrets.M365_CLIENT_SECRET }}
-          GITHUB_TOKEN:          ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY:        ${{ secrets.GEMINI_API_KEY }}
         run: python alert_bot.py ${{ inputs.preview && '--preview' || '' }}
 
       - name: Save state (so you never get the same alert twice)
