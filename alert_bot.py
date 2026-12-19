@@ -283,11 +283,11 @@ def explain(alert, cfg):
             raise RuntimeError(f"HTTP {r.status_code}: {r.text[:300]!r}")
         text = r.json()["choices"][0]["message"]["content"]
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
-        out = {k: clean(str(data.get(k, "")), 700) for k in ("headline", "vulnerability", "affected", "impact")}
+        out = {k: short(str(data.get(k, "")), 700) for k in ("headline", "vulnerability", "affected", "impact")}
         steps = data.get("remediation") or []
         if isinstance(steps, str):
             steps = [x for x in re.split(r"\s*(?:\d+[.)])\s+", steps) if x.strip()] or [steps]
-        out["remediation"] = [clean(str(x), 300) for x in steps][:5]
+        out["remediation"] = [short(str(x), 250) for x in steps][:5]
         if out["headline"] and out["vulnerability"] and out["remediation"]:
             return out
         raise RuntimeError(f"incomplete answer: {text[:200]!r}")
@@ -296,35 +296,69 @@ def explain(alert, cfg):
     return None
 
 
+def short(text, limit=220):
+    """Shorten text without cutting a sentence in half: keep whole sentences that fit.
+    If even the first sentence is too long, cut at the last comma or 'and' that fits."""
+    text = clean(html.unescape(text or ""))
+    text = re.sub(r"\((?:see|refer to)[^)]*\)", "", text, flags=re.I)  # "(see URL in Notes)"
+    text = re.sub(r"^View CSAF( Summary)?\s*", "", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= limit:
+        return text
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", text)
+    out = ""
+    for sent in sentences:
+        if len(out) + len(sent) + 1 > limit:
+            break
+        out = f"{out} {sent}".strip()
+    if out:
+        return out
+    first = sentences[0][:limit]
+    cut = max(first.rfind(", "), first.rfind(" and "), first.rfind("; "))
+    return (first[:cut] if cut > 40 else first[:first.rfind(" ")]).rstrip(" ,;") + "."
+
+
+def short_vendor_fix(text):
+    """CISA's 'required action' is long legal boilerplate. Reduce it to what to do."""
+    t = clean(html.unescape(text or ""))
+    if not t or t.startswith("No patch"):
+        return ""
+    if t.lower().startswith("apply mitigations"):
+        return "Apply the vendor's fix or mitigations. If there is no fix, stop using the product."
+    return short(re.sub(r"https?://\S+", "", t), 160)
+
+
 def fallback_explanation(a):
-    """Basic wording used when the AI is not available."""
+    """Basic wording used when the AI is not available. Kept short: whole sentences only."""
     product = a.product or re.sub(r"\s*\[.*?\]\s*$", "", clean(a.title, 90))
-    vendor_fix = clean(a.patch, 300) if a.patch and not a.patch.startswith("No patch") else ""
+    vendor_fix = short_vendor_fix(a.patch)
     if a.category in ("ZERO-DAY", "CRITICAL CVE"):
-        name = re.sub(r"^CVE-\d{4}-\d+\s*[–-]\s*", "", clean(a.title, 120))
+        name = re.sub(r"^CVE-\d{4}-\d+\s*[–-]\s*", "", clean(a.title, 160))
         name = re.sub(r"\s*\[.*?\]\s*$", "", name)
         if a.source == "CISA KEV" and ":" in name:  # "Vendor Product: Vendor Product X Vulnerability"
-            name = f"{product} – {name.split(':', 1)[1].replace(product, '').strip()}"
+            problem = name.split(":", 1)[1].replace(product, "").strip()
+            name = f"{product} – {problem}" if problem else product
         elif a.source == "NVD":
             name = f"{product or 'Watched product'} – critical vulnerability"
         exploited = " Attackers are already using this bug." if a.category == "ZERO-DAY" else ""
         steps = ["Update to the fixed version listed in the advisory."]
         if vendor_fix:
-            steps.append(f"Vendor guidance: {vendor_fix}")
+            steps.append(vendor_fix)
         steps.append("Check logs for unknown admin logins or changes.")
-        return {"headline": name if len(name) < 90 else f"{product} – security vulnerability",
-                "vulnerability": clean(a.summary, 500) + exploited,
+        return {"headline": name if len(name) <= 90 else f"{product} – security vulnerability",
+                "vulnerability": short(a.summary, 300) + exploited,
                 "affected": f"{product}." if product else "",
                 "impact": "",
                 "remediation": steps}
     if a.category == "OUTAGE":
-        return {"headline": clean(a.title, 90),
-                "vulnerability": clean(a.summary, 400) or "The service is having problems.",
+        return {"headline": short(a.title, 90),
+                "vulnerability": short(a.summary, 250) or "The service is having problems.",
                 "affected": "Apps and users that depend on this service.",
                 "remediation": ["Nothing to patch.", "Watch the status page.",
                                 "Tell affected users it is a provider problem."]}
-    return {"headline": clean(a.title, 90),
-            "vulnerability": clean(a.summary, 400) or "The vendor released a fix.",
+    return {"headline": short(re.sub(r"\s*\[.*?\]\s*$", "", a.title), 90),
+            "vulnerability": f"{product or 'The vendor'} released a fix for this problem. "
+                             "The advisory lists the affected and fixed versions.",
             "remediation": ["Install the update.", "Check that the new version is running."]}
 
 
@@ -360,7 +394,8 @@ def src_cisa_kev(cfg):
             continue
         if added < cutoff:
             continue
-        product = f"{v.get('vendorProject', '')} {v.get('product', '')}".strip()
+        vendor, prod = v.get("vendorProject", "").strip(), v.get("product", "").strip()
+        product = prod if prod.lower().startswith(vendor.lower()) else f"{vendor} {prod}".strip()
         ransomware = " | Used in ransomware" if v.get("knownRansomwareCampaignUse") == "Known" else ""
         notes_links = [p.strip() for p in (v.get("notes") or "").split(";") if p.strip().startswith("http")]
         patch = v.get("requiredAction", "")
@@ -800,6 +835,9 @@ def main():
         for a in picked:
             if a.category == "PATCH":
                 a.related = "(sample) the zero-day / critical alert this fix belongs to"
+                a.inherited_severity = "Critical · CVSS 9.8 (sample)"
+            if a.category in ("ZERO-DAY", "CRITICAL CVE") and not a.score and a.cves:
+                a.score = cvss_from_nvd(a.cves[0])
             deliver(a.full_text(explain(a, cfg)), args.dry_run)
         return
 
