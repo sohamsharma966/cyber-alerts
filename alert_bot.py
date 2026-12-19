@@ -243,7 +243,8 @@ def explain(alert, cfg):
                                 "response_format": {"type": "json_object"},
                                 "messages": [{"role": "system", "content": STYLE_PROMPT},
                                              {"role": "user", "content": facts}]})
-        r.raise_for_status()
+        if r.status_code >= 300 or not r.text.strip().startswith("{"):
+            raise RuntimeError(f"HTTP {r.status_code}, type {r.headers.get('content-type')}: {r.text[:300]!r}")
         text = r.json()["choices"][0]["message"]["content"]
         data = json.loads(re.search(r"\{.*\}", text, re.S).group(0))
         out = {k: clean(str(data.get(k, "")), 700) for k in ("headline", "vulnerability", "affected", "impact")}
