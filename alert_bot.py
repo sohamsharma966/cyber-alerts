@@ -140,6 +140,7 @@ class Alert:
         self.advisory, self.deadline = advisory, deadline  # vendor advisory link, CISA due date
         self.related = None  # for PATCH follow-ups: the earlier alert this fix belongs to
         self.inherited_severity = ""  # for PATCH follow-ups: that alert's severity line
+        self.related_date = ""  # for PATCH follow-ups: when that alert was sent
 
     ICONS = {"ZERO-DAY": "🚨", "CRITICAL CVE": "🔴", "PATCH": "🩹", "NEWS": "📰", "OUTAGE": "⚠️",
              "END OF SUPPORT": "🗓️"}
@@ -169,8 +170,8 @@ class Alert:
             return outage_severity(f"{self.title} {self.summary}")
         if self.category == "PATCH":
             # same severity as the alert this fix belongs to
-            return f"{self.inherited_severity} (from the original alert)" if self.inherited_severity \
-                else "Severity of the original alert not known"
+            return f"{self.inherited_severity} (same as the original alert)" if self.inherited_severity \
+                else "Same as the original alert"
         parts = [p for p in (severity_word(self.score), self.score) if p]
         if not parts:
             parts.append("CVSS not published yet")
@@ -192,7 +193,8 @@ class Alert:
         if self.severity_line():
             lines.append(f"*Severity:* {self.severity_line()}")
         if self.category == "PATCH" and self.related:
-            lines.append(f"↪️ Fix for the earlier alert: {self.related}")
+            sent = f" – alert sent {self.related_date}" if self.related_date else ""
+            lines.append(f"↪️ *Fixes:* {self.related}{sent}")
         lines.append("")
 
         if self.category == "OUTAGE":
@@ -328,6 +330,15 @@ def short_vendor_fix(text):
     return short(re.sub(r"https?://\S+", "", t), 160)
 
 
+def patch_bug_sentence(summary):
+    """From an advisory summary, the sentence that says what the bug lets an attacker do."""
+    text = short(summary, 2000)
+    for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
+        if re.search(r"exploit|allow|attacker|could|may", sent, re.I) and len(sent) <= 220:
+            return sent if sent.endswith((".", "!", "?")) else sent + "."
+    return ""
+
+
 def fallback_explanation(a):
     """Basic wording used when the AI is not available. Kept short: whole sentences only."""
     product = a.product or re.sub(r"\s*\[.*?\]\s*$", "", clean(a.title, 90))
@@ -356,9 +367,15 @@ def fallback_explanation(a):
                 "affected": "Apps and users that depend on this service.",
                 "remediation": ["Nothing to patch.", "Watch the status page.",
                                 "Tell affected users it is a provider problem."]}
-    return {"headline": short(re.sub(r"\s*\[.*?\]\s*$", "", a.title), 90),
-            "vulnerability": f"{product or 'The vendor'} released a fix for this problem. "
-                             "The advisory lists the affected and fixed versions.",
+    cve = ", ".join(a.cves[:2])
+    plain_product = re.sub(r"\s*\(?CVE-\d{4}-\d+\)?", "", re.sub(r"\s*\[.*?\]\s*$", "", a.title)).strip(" –-:")
+    bug = patch_bug_sentence(a.summary)
+    fix = f"{plain_product or 'The vendor'} released a fix" + (f" for {cve}." if cve else ".")
+    if bug:
+        fix += f" The bug it fixes: {bug}"
+    fix += " The advisory lists the affected and fixed versions."
+    return {"headline": short(f"{plain_product} – fix for {cve}" if cve else plain_product, 110),
+            "vulnerability": fix,
             "remediation": ["Install the update.", "Check that the new version is running."]}
 
 
@@ -834,8 +851,10 @@ def main():
                 f"(one per type). Real alerts don't have this header.", args.dry_run)
         for a in picked:
             if a.category == "PATCH":
-                a.related = "(sample) the zero-day / critical alert this fix belongs to"
-                a.inherited_severity = "Critical · CVSS 9.8 (sample)"
+                # In real use these come from the earlier alert; in a preview, from the patch itself.
+                a.related = ", ".join(a.cves[:2]) or "the earlier zero-day / critical CVE alert"
+                score = cvss_from_nvd(a.cves[0]) if a.cves else ""
+                a.inherited_severity = " · ".join(x for x in (severity_word(score), score) if x)
             if a.category in ("ZERO-DAY", "CRITICAL CVE") and not a.score and a.cves:
                 a.score = cvss_from_nvd(a.cves[0])
             deliver(a.full_text(explain(a, cfg)), args.dry_run)
@@ -918,6 +937,7 @@ def main():
             rec = alerted[hits[0]]
             p.related = rec["title"] if hits[0] in rec["title"] else f"{rec['title']} ({', '.join(hits[:3])})"
             p.inherited_severity = rec.get("severity", "")
+            p.related_date = dt.datetime.fromtimestamp(rec["ts"], dt.timezone.utc).strftime("%d %b %Y")
             if deliver(p.full_text(explain(p, cfg)), args.dry_run, reply_to=rec.get("tg")):
                 state["seen"][p.uid] = now
 
