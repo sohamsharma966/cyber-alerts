@@ -192,14 +192,20 @@ class Alert:
             title += f" ({', '.join(self.cves[:2])})"
         lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.label()}*", f"*{title}*"]
         if self.category == "PATCH":
-            sent = f" (alert sent {self.related_date})" if self.related_date else ""
-            lines.append(f"↪️ *Fixes:* {self.related or 'the earlier alert'}{sent}")
-            if self.cves:
-                lines.append(f"   • *CVE:* {', '.join(self.cves[:3])}")
-            lines.append(f"   • *Severity:* {self.inherited_severity or 'Not scored yet'}")
-            affected = self.inherited_affected or msg.get("affected")
+            # one short paragraph: what it fixes, CVE, severity, affected, original alert
+            cve = ", ".join(self.cves[:3])
+            sev = re.sub(r"\s*·\s*", ", ", self.inherited_severity) if self.inherited_severity else ""
+            text = cve or "The earlier alert"
+            if sev:
+                text += f" (severity: {sev})"
+            affected = (self.inherited_affected or msg.get("affected") or "").rstrip(".")
             if affected:
-                lines.append(f"   • *Affected:* {affected}")
+                text += f", which affects {affected}"
+            text += "."
+            if self.related:
+                sent = f", sent {self.related_date}" if self.related_date else ""
+                text += f" Original alert: {self.related}{sent}."
+            lines.append(f"↪️ *Fixes:* {text}")
         else:
             if self.severity_line():
                 lines.append(f"*Severity:* {self.severity_line()}")
