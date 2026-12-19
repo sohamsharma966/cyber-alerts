@@ -406,7 +406,7 @@ def short_vendor_fix(text):
         return ""
     if t.lower().startswith("apply mitigations"):
         return "Apply the vendor's fix or mitigations. If there is no fix, stop using the product."
-    return short(re.sub(r"https?://\S+", "", t), 160)
+    return short(simplify(re.sub(r"https?://\S+", "", t)), 220)
 
 
 def patch_bug_sentence(summary):
@@ -453,7 +453,7 @@ def fallback_explanation(a):
                 "remediation": steps}
     if a.category == "OUTAGE":
         return {"headline": short(a.title, 90),
-                "vulnerability": short(a.summary, 250) or "The service is having problems.",
+                "vulnerability": short(simplify(a.summary), 250) or "The service is having problems.",
                 "affected": "Apps and users that depend on this service.",
                 "remediation": ["Nothing to patch.", "Watch the status page.",
                                 "Tell affected users it is a provider problem."]}
