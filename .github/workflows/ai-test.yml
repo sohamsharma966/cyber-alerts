@@ -1,0 +1,13 @@
+name: ai-test
+on: workflow_dispatch
+permissions:
+  models: read
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sS -i https://models.github.ai/inference/chat/completions -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -d '{"model":"openai/gpt-4o-mini","messages":[{"role":"user","content":"Say hi in JSON {\"a\":...}"}],"response_format":{"type":"json_object"}}' | head -c 1500
+          echo; echo ---- catalog; curl -sS https://models.github.ai/catalog/models -H "Authorization: Bearer $GITHUB_TOKEN" | head -c 800
