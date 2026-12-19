@@ -334,7 +334,7 @@ SIMPLE_TERMS = [
     (r"type confusion( vulnerability)?", "memory bug that can let attackers run code (type confusion)"),
     (r"((heap|stack)[- ]based )?buffer overflow( vulnerability)?", "memory overflow bug (buffer overflow)"),
     (r"out[- ]of[- ]bounds (write|read)( vulnerability)?", "bug that reads or writes outside the allowed memory (out-of-bounds \\1)"),
-    (r"denial[- ]of[- ]service( \(dos\))?", "crashing or freezing the service (denial of service)"),
+    (r"denial[- ]of[- ]service( \(dos\))?( condition| attack)?", "a crash or freeze of the service (denial of service)"),
     (r"information disclosure", "leaking private data (information disclosure)"),
     (r"insufficient (parameter|input) (sanitization|validation)|improper input validation",
      "not checking user input properly (insufficient input sanitization)"),
