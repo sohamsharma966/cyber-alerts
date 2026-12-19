@@ -192,18 +192,19 @@ class Alert:
         lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.label()}*", f"*{title}*"]
         if self.severity_line():
             lines.append(f"*Severity:* {self.severity_line()}")
+        if msg.get("affected") and self.category != "PATCH":
+            lines.append(f"🎯 *Affected:* {msg['affected']}")  # right below severity
         if self.category == "PATCH" and self.related:
             sent = f" – alert sent {self.related_date}" if self.related_date else ""
             lines.append(f"↪️ *Fixes:* {self.related}{sent}")
         lines.append("")
 
         if self.category == "OUTAGE":
-            sections = [("🔍", "Status", msg.get("vulnerability")), ("🎯", "Affected", msg.get("affected")),
-                        ("🛠️", "Action", msg.get("remediation"))]
+            sections = [("🔍", "Status", msg.get("vulnerability")), ("🛠️", "Action", msg.get("remediation"))]
         elif self.category == "PATCH":
             sections = [("🔍", "Fix", msg.get("vulnerability")), ("🛠️", "Action", msg.get("remediation"))]
         else:
-            sections = [("🔍", "Vulnerability", msg.get("vulnerability")), ("🎯", "Affected", msg.get("affected")),
+            sections = [("🔍", "Vulnerability", msg.get("vulnerability")),
                         ("💥", "Impact", msg.get("impact")), ("🛠️", "Remediation", msg.get("remediation"))]
         for icon, name, value in sections:
             if not value:
