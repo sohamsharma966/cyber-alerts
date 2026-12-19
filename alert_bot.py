@@ -142,6 +142,7 @@ class Alert:
         self.inherited_severity = ""  # for PATCH follow-ups: that alert's severity line
         self.related_date = ""  # for PATCH follow-ups: when that alert was sent
         self.inherited_affected = ""  # for PATCH follow-ups: what that alert said is affected
+        self.inherited_bug = ""  # for PATCH follow-ups: that alert's description of the bug
 
     ICONS = {"ZERO-DAY": "🚨", "CRITICAL CVE": "🔴", "PATCH": "🩹", "NEWS": "📰", "OUTAGE": "⚠️",
              "END OF SUPPORT": "🗓️"}
@@ -188,24 +189,28 @@ class Alert:
         """The Telegram message. `msg` comes from explain(); falls back to basic wording."""
         msg = msg or fallback_explanation(self)
         title = msg["headline"]
+        if self.category == "PATCH" and self.cves:
+            product = self.product or re.sub(r"\s*\[.*?\]\s*$", "", CVE_RE.sub("", self.title)).strip(" –-:()")
+            title = f"{short(product, 70)} – fix for {', '.join(self.cves[:2])}"
         if self.cves and self.category in ("ZERO-DAY", "CRITICAL CVE") and self.cves[0] not in title:
             title += f" ({', '.join(self.cves[:2])})"
         lines = [f"{self.ICONS.get(self.category, '🔔')} *{self.label()}*", f"*{title}*"]
         if self.category == "PATCH":
-            # one short paragraph: what it fixes, CVE, severity, affected, original alert
-            cve = ", ".join(self.cves[:3])
-            sev = re.sub(r"\s*·\s*", ", ", self.inherited_severity) if self.inherited_severity else ""
-            text = cve or "The earlier alert"
-            if sev:
-                text += f" (severity: {sev})"
+            # one paragraph: criticality, what is affected, when we alerted (CVE is only in the title)
+            sev = self.inherited_severity
+            m = re.match(r"(Critical|High|Medium|Low)\b.*?(CVSS [\d.]+)?$", sev or "")
+            if m:
+                text = f"a {m.group(1)} severity bug" + (f" ({m.group(2)})" if m.group(2) else "")
+            elif sev:
+                text = f"a bug ({sev})"
+            else:
+                text = "a bug (severity not scored yet)"
             affected = (self.inherited_affected or msg.get("affected") or "").rstrip(".")
             if affected:
-                text += f", which affects {affected}"
+                text += f" that affects {affected}"
             text += "."
-            if self.related:
-                sent = f", sent {self.related_date}" if self.related_date else ""
-                text += f" Original alert: {self.related}{sent}."
-            lines.append(f"↪️ *Fixes:* {text}")
+            text += f" You were alerted on {self.related_date}." if self.related_date else ""
+            lines.append(f"↪️ *Fixes:* {text[0].upper() + text[1:]}")
         else:
             if self.severity_line():
                 lines.append(f"*Severity:* {self.severity_line()}")
@@ -216,7 +221,9 @@ class Alert:
         if self.category == "OUTAGE":
             sections = [("🔍", "Status", msg.get("vulnerability")), ("🛠️", "Action", msg.get("remediation"))]
         elif self.category == "PATCH":
-            sections = [("🔍", "Fix", msg.get("vulnerability")), ("🛠️", "Action", msg.get("remediation"))]
+            bug = CVE_RE.sub("", msg.get("vulnerability") or "").replace("()", "")
+            bug = re.sub(r"\s+([.,])", r"\1", re.sub(r"\s{2,}", " ", bug)).strip()
+            sections = [("🐞", "Bug it fixes", bug), ("🛠️", "Action", msg.get("remediation"))]
         else:
             sections = [("🔍", "Vulnerability", msg.get("vulnerability")),
                         ("💥", "Impact", msg.get("impact")), ("🛠️", "Remediation", msg.get("remediation"))]
@@ -262,7 +269,8 @@ Reply with JSON only, with these keys:
       (2) what the bug is, in simple words, (3) how an attacker uses it and whether a login is needed,
       (4) for a zero-day, that attackers are already using it.
       For OUTAGE: the current status (investigating / identified / fixing) and what users see.
-      For PATCH: what the fix is (which versions) and which problem it closes.
+      For PATCH: only the bug that this update fixes: what the bug let an attacker do, in simple words.
+      Do not write the CVE number, the severity or the affected versions (they are shown elsewhere).
   "affected": 1 sentence: which products, versions or settings are affected (or who is affected by an outage).
   "impact": 1-2 sentences: what an attacker can do after using the bug.
   "remediation": a list of 2-4 short, practical steps, most important first: update to the fixed version,
@@ -396,10 +404,7 @@ def fallback_explanation(a):
     cve = ", ".join(a.cves[:2])
     plain_product = a.product or re.sub(r"\s*\(?CVE-\d{4}-\d+\)?", "", re.sub(r"\s*\[.*?\]\s*$", "", a.title)).strip(" –-:")
     bug = patch_bug_sentence(a.summary)
-    fix = f"{plain_product or 'The vendor'} released a fix" + (f" for {cve}." if cve else ".")
-    if bug:
-        fix += f" The bug it fixes: {bug}"
-    fix += " The advisory lists the affected and fixed versions."
+    fix = bug or a.inherited_bug or "The advisory describes the bug and the fixed versions."
     return {"headline": short(f"{plain_product} – fix for {cve}" if cve else plain_product, 110),
             "vulnerability": fix,
             "affected": patch_affected(a.summary),
@@ -879,7 +884,8 @@ def main():
         for a in picked:
             if a.category == "PATCH":
                 # In real use these come from the earlier alert; in a preview, from the patch itself.
-                a.related = "the earlier zero-day / critical CVE alert (preview)"
+                a.related = ""
+                a.related_date = f"{dt.date.today():%d %b %Y} (preview)"
                 score = cvss_from_nvd(a.cves[0]) if a.cves else ""
                 a.inherited_severity = " · ".join(x for x in (severity_word(score), score) if x)
             if a.category in ("ZERO-DAY", "CRITICAL CVE") and not a.score and a.cves:
@@ -954,7 +960,8 @@ def main():
             headline = (plain or fallback_explanation(a))["headline"]
             for c in a.cves:
                 alerted[c] = {"ts": now, "title": headline, "tg": ids,
-                              "affected": (plain or fallback_explanation(a)).get("affected", ""), "severity": a.severity_line() or " · ".join(
+                              "affected": (plain or fallback_explanation(a)).get("affected", ""),
+                              "bug": short((plain or fallback_explanation(a)).get("vulnerability", ""), 260), "severity": a.severity_line() or " · ".join(
                     x for x in ("Critical", a.score) if x)}
 
     if cfg.get("patch_followups", True):
@@ -966,6 +973,7 @@ def main():
             p.related = CVE_RE.sub("", rec["title"]).replace("()", "").strip(" –-")  # CVE is listed below it
             p.inherited_severity = rec.get("severity", "")
             p.inherited_affected = rec.get("affected", "")
+            p.inherited_bug = rec.get("bug", "")
             p.related_date = dt.datetime.fromtimestamp(rec["ts"], dt.timezone.utc).strftime("%d %b %Y")
             if deliver(p.full_text(explain(p, cfg)), args.dry_run, reply_to=rec.get("tg")):
                 state["seen"][p.uid] = now
