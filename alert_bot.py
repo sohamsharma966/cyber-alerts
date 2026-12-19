@@ -247,8 +247,10 @@ STYLE_PROMPT = """You write security alerts for an IT/security person whose firs
 Write in short, simple English sentences. Do not use idioms or fancy words
 (for example: booby-trapped, malformed, crafted, deserialization, heap overflow, leverage, threat actor).
 Instead, say plainly what the bug lets an attacker do.
-Common security terms are fine: RCE, CVE, CVSS, patch, VPN, firewall, admin, kernel, ransomware, phishing,
-privilege escalation, authentication bypass. If you use a less common term, explain it in a few simple words.
+Write each idea in simple words first, then put the proper technical term in brackets right after it, for example:
+"run their own code (arbitrary code execution)", "an attacker who is logged in (authenticated attacker)",
+"hide system commands in their input (OS command injection)", "get more access rights (privilege escalation)".
+Do this for every technical term, once each. Short well-known words need no brackets: CVE, CVSS, patch, VPN, firewall, admin.
 Use only facts from the alert. Never invent version numbers, dates or links. If the fixed version is not given,
 say "Update to the fixed version listed in the advisory".
 
@@ -313,6 +315,68 @@ def explain(alert, cfg):
     return None
 
 
+# Common technical phrases -> simple words, with the proper term kept in brackets.
+# Longest phrases first. Used when the AI isn't available.
+SIMPLE_TERMS = [
+    (r"initialization of a resource with an insecure default( vulnerability)?", "unsafe setting that is on by default (insecure default)"),
+    (r"(os )?command injection( vulnerability)?", "bug that lets attackers hide system commands in their input (OS command injection)"),
+    (r"sql injection( vulnerability)?", "bug that lets attackers hide database commands in their input (SQL injection)"),
+    (r"code injection( vulnerability)?", "bug that lets attackers hide code in their input (code injection)"),
+    (r"cross[- ]site scripting( \(xss\))?( vulnerability)?", "bug that lets attackers run scripts in other users' browsers (cross-site scripting, XSS)"),
+    (r"server[- ]side request forgery( \(ssrf\))?( vulnerability)?", "bug that makes the server send requests for the attacker (server-side request forgery, SSRF)"),
+    (r"deserialization of untrusted data( vulnerability)?", "unsafe handling of data sent by users (deserialization of untrusted data)"),
+    (r"(path|directory) traversal( vulnerability)?", "bug that lets attackers reach files outside the allowed folder (path traversal)"),
+    (r"authentication bypass( vulnerability)?", "way to get in without a valid login (authentication bypass)"),
+    (r"(improper|missing|incorrect) authori[sz]ation( vulnerability)?", "missing permission checks (improper authorization)"),
+    (r"privilege escalation", "getting more access rights than allowed (privilege escalation)"),
+    (r"hard[- ]coded credentials", "built-in password that cannot be changed (hard-coded credentials)"),
+    (r"use[- ]after[- ]free( vulnerability)?", "memory bug that can let attackers run code (use-after-free)"),
+    (r"type confusion( vulnerability)?", "memory bug that can let attackers run code (type confusion)"),
+    (r"((heap|stack)[- ]based )?buffer overflow( vulnerability)?", "memory overflow bug (buffer overflow)"),
+    (r"out[- ]of[- ]bounds (write|read)( vulnerability)?", "bug that reads or writes outside the allowed memory (out-of-bounds \\1)"),
+    (r"denial[- ]of[- ]service( \(dos\))?", "crashing or freezing the service (denial of service)"),
+    (r"information disclosure", "leaking private data (information disclosure)"),
+    (r"insufficient (parameter|input) (sanitization|validation)|improper input validation",
+     "not checking user input properly (insufficient input sanitization)"),
+    (r"remote,? unauthenticated attackers", "attackers on the internet without any login (remote unauthenticated attackers)"),
+    (r"unauthenticated (remote )?attackers", "attackers without any login (unauthenticated attackers)"),
+    (r"pre-authentication\s+", ""),
+    (r"remote,? unauthenticated attacker", "an attacker on the internet without any login (remote unauthenticated attacker)"),
+    (r"unauthenticated (remote )?attacker", "an attacker without any login (unauthenticated attacker)"),
+    (r"authenticated attacker", "an attacker who is logged in (authenticated attacker)"),
+    (r"remote attacker", "an attacker on the internet (remote attacker)"),
+    (r"execute arbitrary (os |system )?commands", "run any command they want (arbitrary command execution)"),
+    (r"execute arbitrary code", "run their own code (arbitrary code execution)"),
+    (r"remote code execution", "running their own code from the internet (remote code execution, RCE)"),
+    (r"within the context of the system", "with full system rights"),
+    (r"pre-staged malicious content", "harmful files they placed there earlier"),
+    (r"insecure web server configuration", "unsafe web server setup"),
+    (r"\bcrafted\b", "specially made"),
+    (r"\bmalformed\b", "broken"),
+    (r"\bleverag(e|es|ed|ing)\b", "us\\1"),
+]
+
+
+def simplify(text):
+    """Swap technical phrases for simple words and keep each proper term in brackets (first time only)."""
+    out, slots, used = text or "", [], set()
+    for i, (pattern, plain) in enumerate(SIMPLE_TERMS):
+        def repl(m, plain=plain, i=i):
+            new = plain if i not in used else plain.split(" (")[0]
+            used.add(i)
+            art = re.match(r"(an?|the)\s+", m.group(0), re.I)
+            if art and new and not re.match(r"(an?|the|attackers)\b", new, re.I):
+                word = "the" if art.group(1).lower() == "the" else ("an" if new[0].lower() in "aeiou" else "a")
+                new = f"{word} {new}"
+            if new and m.group(0)[:1].isupper():
+                new = new[0].upper() + new[1:]
+            slots.append(new)
+            return f"\x00{len(slots) - 1}\x00"
+        out = re.sub(r"\b(?:(?:an?|the)\s+)?(?:" + pattern + r")", repl, out, flags=re.I)
+    out = re.sub(r"\x00(\d+)\x00", lambda m: slots[int(m.group(1))], out)
+    return re.sub(r"\s{2,}", " ", out).strip()
+
+
 def short(text, limit=220):
     """Shorten text without cutting a sentence in half: keep whole sentences that fit.
     If even the first sentence is too long, cut at the last comma or 'and' that fits."""
@@ -347,7 +411,7 @@ def short_vendor_fix(text):
 
 def patch_bug_sentence(summary):
     """From an advisory summary, the sentence that says what the bug lets an attacker do."""
-    text = short(summary, 2000)
+    text = short(simplify(summary), 2000)
     for sent in re.split(r"(?<=[.!?])\s+(?=[A-Z])", text):
         if re.search(r"exploit|allow|attacker|could|may", sent, re.I) and len(sent) <= 220:
             return sent if sent.endswith((".", "!", "?")) else sent + "."
@@ -383,7 +447,7 @@ def fallback_explanation(a):
             steps.append(vendor_fix)
         steps.append("Check logs for unknown admin logins or changes.")
         return {"headline": name if len(name) <= 90 else f"{product} – security vulnerability",
-                "vulnerability": short(a.summary, 300) + exploited,
+                "vulnerability": short(simplify(a.summary), 650) + exploited,
                 "affected": f"{product}." if product else "",
                 "impact": "",
                 "remediation": steps}
