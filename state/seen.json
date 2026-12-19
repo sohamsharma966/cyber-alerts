@@ -489,6 +489,26 @@
 "title": "CVE-2026-154998",
 "ts": 1797522421.6301098
 },
+"CVE-2026-155111": {
+"affected": "Mitel MiCollab.",
+"bug": "Mitel MiCollab contains an initialization of a resource with an insecure default vulnerability in the Audio, Web.",
+"severity": "High \u00b7 CVSS 8.1 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 194
+},
+"title": "Mitel MiCollab \u2013 Initialization of a Resource with an Insecure Default Vulnerability",
+"ts": 1797650363.197347
+},
+"CVE-2026-155112": {
+"affected": "Mitel MiCollab.",
+"bug": "Mitel MiCollab contains an OS command injection vulnerability in the Audio, Web.",
+"severity": "High \u00b7 CVSS 8.8 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 195
+},
+"title": "Mitel MiCollab \u2013 OS Command Injection Vulnerability",
+"ts": 1797650363.197347
+},
 "CVE-2026-155117": {
 "tg": {
 "7707508097": 175
@@ -662,6 +682,8 @@
 "kev:CVE-2026-152070": 1797648058.5802839,
 "kev:CVE-2026-152079": 1797648058.5802839,
 "kev:CVE-2026-154269": 1797537834.6549194,
+"kev:CVE-2026-155111": 1797650363.197347,
+"kev:CVE-2026-155112": 1797650363.197347,
 "kev:CVE-2026-155117": 1797648058.5802839,
 "kev:CVE-2026-23871": 1796877677.2106833,
 "kev:CVE-2026-41225": 1797460807.6252468,
@@ -791,6 +813,7 @@
 "rss:CISA Advisories:20ef2bc2d6b4aa2b": 1797046850.6907916,
 "rss:CISA Advisories:2219607d1359c12d": 1796780483.9758093,
 "rss:CISA Advisories:23a560b69d344287": 1797537834.6549194,
+"rss:CISA Advisories:2a55e915d9d16438": 1797650363.197347,
 "rss:CISA Advisories:2ace6581b404e22e": 1796780483.9758093,
 "rss:CISA Advisories:34a4f49d80cf8e86": 1797537834.6549194,
 "rss:CISA Advisories:3758ec7d77f1da1d": 1797550523.842957,
