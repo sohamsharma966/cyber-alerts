@@ -152,7 +152,8 @@ class Alert:
         if self.category == "ZERO-DAY":
             return "ZERO-DAY – actively exploited"
         if self.category == "CRITICAL CVE":
-            return "CRITICAL CVE – no exploitation seen yet"
+            cvss = f" ({self.score})" if self.score else ""
+            return f"CRITICAL CVE{cvss} – no exploitation seen yet"
         if self.category == "OUTAGE":
             service = self.product or re.sub(r"\s*(Status|Health)$", "", self.source)
             return f"OUTAGE – {service}"
@@ -161,7 +162,9 @@ class Alert:
         return self.category
 
     def severity_line(self):
-        """Every alert gets a severity line."""
+        """Severity line for every alert except critical CVEs (the label already says it, with the CVSS)."""
+        if self.category == "CRITICAL CVE":
+            return ""
         if self.category == "OUTAGE":
             return outage_severity(f"{self.title} {self.summary}")
         if self.category == "PATCH":
@@ -866,7 +869,8 @@ def main():
             sent += 1
             headline = (plain or fallback_explanation(a))["headline"]
             for c in a.cves:
-                alerted[c] = {"ts": now, "title": headline, "tg": ids, "severity": a.severity_line()}
+                alerted[c] = {"ts": now, "title": headline, "tg": ids, "severity": a.severity_line() or " · ".join(
+                    x for x in ("Critical", a.score) if x)}
 
     if cfg.get("patch_followups", True):
         for p in patches:
