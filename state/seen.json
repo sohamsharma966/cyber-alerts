@@ -205,6 +205,16 @@
 "title": "CVE-2026-127463",
 "ts": 1797393366.9587934
 },
+"CVE-2026-127465": {
+"affected": "Oracle.",
+"bug": "Vulnerability in the OpenGrok product of Oracle Open Source Projects. The supported version that is affected is 1.15.0.",
+"severity": "Critical \u00b7 CVSS 9.8",
+"tg": {
+"7707508097": 199
+},
+"title": "Oracle \u2013 critical vulnerability",
+"ts": 1797799602.0019772
+},
 "CVE-2026-127468": {
 "tg": {},
 "title": "CVE-2026-127468",
@@ -711,6 +721,7 @@
 "nvd:CVE-2026-127454": 1797393366.9587934,
 "nvd:CVE-2026-127457": 1797393366.9587934,
 "nvd:CVE-2026-127463": 1797393366.9587934,
+"nvd:CVE-2026-127465": 1797799602.0019772,
 "nvd:CVE-2026-127468": 1797393366.9587934,
 "nvd:CVE-2026-127470": 1797393366.9587934,
 "nvd:CVE-2026-127505": 1797393366.9587934,
