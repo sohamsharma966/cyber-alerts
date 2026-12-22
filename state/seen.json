@@ -400,6 +400,16 @@
 "title": "CVE-2026-144435",
 "ts": 1796877677.2106833
 },
+"CVE-2026-145459": {
+"affected": "Apple, iOS.",
+"bug": "Apple on Monday released a new version of iOS and iPadOS to address a security flaw that it said may have been exploited in sophisticated attacks.",
+"severity": "High \u00b7 CVSS 7.0 \u00b7 Actively exploited",
+"tg": {
+"7707508097": 202
+},
+"title": "Apple Patches iPhone Zero-Day Vulnerability Suspected of Exploitation in Targeted Attacks",
+"ts": 1797908912.6376588
+},
 "CVE-2026-145693": {
 "tg": {},
 "title": "CVE-2026-145693",
@@ -1134,6 +1144,7 @@
 "rss:The Hacker News:db22ce6bdf496569": 1795707307.2045941,
 "rss:The Hacker News:e05dc292a20c9694": 1796933933.5181663,
 "rss:The Hacker News:f826bc33c8c8176e": 1796377825.641781,
+"rss:The Hacker News:faf1780da4d82ad2": 1797908912.6376588,
 "rss:The Hacker News:fb7a1aeafc6003be": 1797664465.1477418
 }
 }
