@@ -365,6 +365,16 @@
 "title": "CVE-2026-136858",
 "ts": 1796933933.5181663
 },
+"CVE-2026-138442": {
+"affected": "ServiceNow AI Platform.",
+"bug": "ServiceNow AI Platform contains a use of externally-controlled input to select classes or code (\u201cunsafe reflection\u201d) vulnerability that allows an attacker without any login (unauthenticated attacker) to bypass script sandbox restrictions.",
+"severity": "Critical \u00b7 CVSS 9.3 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 204
+},
+"title": "ServiceNow AI Platform \u2013 Unsafe Reflection Vulnerability",
+"ts": 1797962640.5676293
+},
 "CVE-2026-139933": {
 "tg": {},
 "title": "CVE-2026-139933",
@@ -401,14 +411,14 @@
 "ts": 1796877677.2106833
 },
 "CVE-2026-145459": {
-"affected": "Apple, iOS.",
-"bug": "Apple on Monday released a new version of iOS and iPadOS to address a security flaw that it said may have been exploited in sophisticated attacks.",
-"severity": "High \u00b7 CVSS 7.0 \u00b7 Actively exploited",
+"affected": "Apple iOS and iPadOS.",
+"bug": "Apple iOS and iPadOS contain a bug that lets attackers hide database commands in their input (SQL injection) in MobileBackup in which processing a maliciously specially made SQLite database during backup may lead to arbitrary code execution.",
+"severity": "High \u00b7 CVSS 7.0 \u00b7 Listed in CISA KEV",
 "tg": {
-"7707508097": 202
+"7707508097": 205
 },
-"title": "Apple Patches iPhone Zero-Day Vulnerability Suspected of Exploitation in Targeted Attacks",
-"ts": 1797908912.6376588
+"title": "Apple iOS and iPadOS \u2013 SQL Injection Vulnerability",
+"ts": 1797962640.5676293
 },
 "CVE-2026-145693": {
 "tg": {},
@@ -683,12 +693,14 @@
 "kev:CVE-2026-134624": 1795707307.2045941,
 "kev:CVE-2026-136716": 1795806386.7374809,
 "kev:CVE-2026-136858": 1796933933.5181663,
+"kev:CVE-2026-138442": 1797962640.5676293,
 "kev:CVE-2026-139934": 1796433630.6108434,
 "kev:CVE-2026-140097": 1797046850.6907916,
 "kev:CVE-2026-142119": 1797393366.9587934,
 "kev:CVE-2026-142383": 1797460807.6252468,
 "kev:CVE-2026-142748": 1796877677.2106833,
 "kev:CVE-2026-144435": 1796877677.2106833,
+"kev:CVE-2026-145459": 1797962640.5676293,
 "kev:CVE-2026-145693": 1796704449.4952424,
 "kev:CVE-2026-145705": 1797460807.6252468,
 "kev:CVE-2026-145717": 1796877677.2106833,
