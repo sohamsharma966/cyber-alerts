@@ -155,6 +155,16 @@
 "title": "CVE-2026-125160",
 "ts": 1796095056.6725395
 },
+"CVE-2026-125615": {
+"affected": "Six Apart Movable Type.",
+"bug": "Six Apart Movable Type contains a bug that lets attackers hide system commands in their input (OS command injection) in mt-wizard.cgi that allows an attacker without any login (unauthenticated attacker) to execute arbitrary operating system commands by.",
+"severity": "Critical \u00b7 CVSS 9.3 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 214
+},
+"title": "Six Apart Movable Type \u2013 OS Command Injection Vulnerability",
+"ts": 1798050062.1113436
+},
 "CVE-2026-127238": {
 "tg": {},
 "title": "CVE-2026-127238",
@@ -410,6 +420,16 @@
 "title": "CVE-2026-144435",
 "ts": 1796877677.2106833
 },
+"CVE-2026-144980": {
+"affected": "Six Apart Movable Type.",
+"bug": "Six Apart Movable Type contains an observable discrepancy vulnerability in its Data API that allows an attacker on the internet without any login (remote unauthenticated attacker) to obtain sensitive information through list endpoints.",
+"severity": "High \u00b7 CVSS 8.7 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 215
+},
+"title": "Six Apart Movable Type \u2013 Observable Discrepancy Vulnerability",
+"ts": 1798050062.1113436
+},
 "CVE-2026-145459": {
 "affected": "Apple iOS and iPadOS.",
 "bug": "Apple iOS and iPadOS contain a bug that lets attackers hide database commands in their input (SQL injection) in MobileBackup in which processing a maliciously specially made SQLite database during backup may lead to arbitrary code execution.",
@@ -546,6 +566,26 @@
 "title": "Hackers are actively attacking Mitel MiCollab",
 "ts": 1797648058.5802839
 },
+"CVE-2026-156441": {
+"affected": "Quantum CatDV.",
+"bug": "Quantum CatDV Server contains a missing authentication for critical function vulnerability that allows an attacker on the internet without any login (remote unauthenticated attacker) to create a user account, including an administrator account.",
+"severity": "Critical \u00b7 CVSS 9.1 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 213
+},
+"title": "Quantum CatDV \u2013 Server Missing Authentication for Critical Function Vulnerability",
+"ts": 1798050062.1113436
+},
+"CVE-2026-156442": {
+"affected": "Quantum CatDV.",
+"bug": "Quantum CatDV Server contains an improper neutralization of special elements used in an SQL command vulnerability that allows a highly privileged authenticated user to impact application confidentiality and integrity over the network.",
+"severity": "High \u00b7 CVSS 7.7 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 212
+},
+"title": "Quantum CatDV \u2013 security vulnerability",
+"ts": 1798050062.1113436
+},
 "CVE-2026-23871": {
 "tg": {},
 "title": "CVE-2026-23871",
@@ -676,6 +716,7 @@
 "kev:CVE-2026-123890": 1795707307.2045941,
 "kev:CVE-2026-123903": 1797393366.9587934,
 "kev:CVE-2026-125160": 1796095056.6725395,
+"kev:CVE-2026-125615": 1798050062.1113436,
 "kev:CVE-2026-129243": 1795806386.7374809,
 "kev:CVE-2026-129448": 1795707307.2045941,
 "kev:CVE-2026-131524": 1797460807.6252468,
@@ -701,6 +742,7 @@
 "kev:CVE-2026-142383": 1797460807.6252468,
 "kev:CVE-2026-142748": 1796877677.2106833,
 "kev:CVE-2026-144435": 1796877677.2106833,
+"kev:CVE-2026-144980": 1798050062.1113436,
 "kev:CVE-2026-145459": 1797962640.5676293,
 "kev:CVE-2026-145693": 1796704449.4952424,
 "kev:CVE-2026-145705": 1797460807.6252468,
@@ -718,6 +760,8 @@
 "kev:CVE-2026-155111": 1797650363.197347,
 "kev:CVE-2026-155112": 1797650363.197347,
 "kev:CVE-2026-155117": 1797648058.5802839,
+"kev:CVE-2026-156441": 1798050062.1113436,
+"kev:CVE-2026-156442": 1798050062.1113436,
 "kev:CVE-2026-23871": 1796877677.2106833,
 "kev:CVE-2026-41225": 1797460807.6252468,
 "kev:CVE-2026-52910": 1796877677.2106833,
