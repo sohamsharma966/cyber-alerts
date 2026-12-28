@@ -476,6 +476,16 @@
 "title": "Quantum CatDV \u2013 security vulnerability",
 "ts": 1798050062.1113436
 },
+"CVE-2026-160960": {
+"affected": "Windows.",
+"bug": "TranslateBooksWithLLMs before 1.8.2 contains a bug that lets attackers reach files outside the allowed folder (path traversal) in CheckpointManager.delete_checkpoint() that allows an attacker on the internet (remote attacker)s to delete directories via the.",
+"severity": "Critical \u00b7 CVSS 8.8",
+"tg": {
+"7707508097": 228
+},
+"title": "Windows \u2013 critical vulnerability",
+"ts": 1798478856.1024177
+},
 "CVE-2026-23871": {
 "tg": {},
 "title": "CVE-2026-23871",
@@ -665,6 +675,7 @@
 "nvd:CVE-2026-150314": 1797046850.6907916,
 "nvd:CVE-2026-151973": 1797323574.915727,
 "nvd:CVE-2026-154998": 1797522421.6301098,
+"nvd:CVE-2026-160960": 1798478856.1024177,
 "nvd:CVE-2026-28333": 1796933933.5181663,
 "nvd:CVE-2026-28334": 1796933933.5181663,
 "nvd:CVE-2026-28706": 1797460807.6252468,
