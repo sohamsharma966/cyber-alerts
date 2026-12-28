@@ -285,6 +285,16 @@
 "title": "CVE-2026-139934",
 "ts": 1796433630.6108434
 },
+"CVE-2026-139968": {
+"affected": "Six Apart Movable Type.",
+"bug": "Six Apart Movable Type contains a bug that lets attackers hide code in their input (code injection) that may allow an attacker on the internet without any login (remote unauthenticated attacker) to execute arbitrary Perl code.",
+"severity": "Critical \u00b7 CVSS 9.3 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 231
+},
+"title": "Six Apart Movable Type \u2013 Code Injection Vulnerability",
+"ts": 1798486672.091236
+},
 "CVE-2026-140097": {
 "tg": {},
 "title": "CVE-2026-140097",
@@ -419,6 +429,16 @@
 "title": "Hackers are actively attacking Acronis Acronis Backup",
 "ts": 1797648058.5802839
 },
+"CVE-2026-152654": {
+"affected": "SonicWall SMA1000 Appliances.",
+"bug": "SonicWall SMA1000 Appliances contain a way to get in without a valid login (authentication bypass) using an alternate path or channel in the management console REST API vulnerability.",
+"severity": "Critical \u00b7 CVSS 9.8 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 230
+},
+"title": "SonicWall SMA1000 Appliances \u2013 security vulnerability",
+"ts": 1798486672.091236
+},
 "CVE-2026-154269": {
 "tg": {},
 "title": "CVE-2026-154269",
@@ -455,6 +475,16 @@
 },
 "title": "Hackers are actively attacking Mitel MiCollab",
 "ts": 1797648058.5802839
+},
+"CVE-2026-155261": {
+"affected": "Rocket Software Rocket Terminal Emulator.",
+"bug": "Rocket Software Rocket Terminal Emulator Web Edition (RTE Web) contains a missing authentication for critical function vulnerability that could allow an attacker on the internet without any login (remote unauthenticated attacker) to use the vulnerable.",
+"severity": "Medium \u00b7 CVSS 6.9 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 232
+},
+"title": "Rocket Software Rocket Terminal Emulator \u2013 security vulnerability",
+"ts": 1798486672.091236
 },
 "CVE-2026-156441": {
 "affected": "Quantum CatDV.",
@@ -608,6 +638,7 @@
 "kev:CVE-2026-136858": 1796933933.5181663,
 "kev:CVE-2026-138442": 1797962640.5676293,
 "kev:CVE-2026-139934": 1796433630.6108434,
+"kev:CVE-2026-139968": 1798486672.091236,
 "kev:CVE-2026-140097": 1797046850.6907916,
 "kev:CVE-2026-142119": 1797393366.9587934,
 "kev:CVE-2026-142383": 1797460807.6252468,
@@ -627,10 +658,12 @@
 "kev:CVE-2026-151754": 1797537834.6549194,
 "kev:CVE-2026-152070": 1797648058.5802839,
 "kev:CVE-2026-152079": 1797648058.5802839,
+"kev:CVE-2026-152654": 1798486672.091236,
 "kev:CVE-2026-154269": 1797537834.6549194,
 "kev:CVE-2026-155111": 1797650363.197347,
 "kev:CVE-2026-155112": 1797650363.197347,
 "kev:CVE-2026-155117": 1797648058.5802839,
+"kev:CVE-2026-155261": 1798486672.091236,
 "kev:CVE-2026-156441": 1798050062.1113436,
 "kev:CVE-2026-156442": 1798050062.1113436,
 "kev:CVE-2026-23871": 1796877677.2106833,
