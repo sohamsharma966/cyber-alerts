@@ -546,6 +546,16 @@
 "title": "Validator Nu.Validator \u2013 Improper Control of Generation of Code Vulnerability",
 "ts": 1798568639.4172957
 },
+"CVE-2026-162078": {
+"affected": "Microsoft, Microsoft 365.",
+"bug": "UVdesk core-framework through 1.1.7 contains a bug that lets attackers reach files outside the allowed folder (path traversal) in TicketService::saveThreadEmailAttachments() that allows attackers without any login (unauthenticated attackers) to write files.",
+"severity": "Critical \u00b7 CVSS 9.3",
+"tg": {
+"7707508097": 242
+},
+"title": "Microsoft, Microsoft 365 \u2013 critical vulnerability",
+"ts": 1798572535.5210004
+},
 "CVE-2026-23871": {
 "tg": {},
 "title": "CVE-2026-23871",
@@ -753,6 +763,7 @@
 "nvd:CVE-2026-151973": 1797323574.915727,
 "nvd:CVE-2026-154998": 1797522421.6301098,
 "nvd:CVE-2026-160960": 1798478856.1024177,
+"nvd:CVE-2026-162078": 1798572535.5210004,
 "nvd:CVE-2026-28333": 1796933933.5181663,
 "nvd:CVE-2026-28334": 1796933933.5181663,
 "nvd:CVE-2026-28706": 1797460807.6252468,
