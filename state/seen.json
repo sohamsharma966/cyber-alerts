@@ -1,5 +1,15 @@
 {
 "alerted": {
+"CVE-2020-15175": {
+"affected": "GLPI Project / Teclib GLPI.",
+"bug": "Teclib GLPI contains a files or directories accessible to external parties vulnerability in the pluginimage.send.php endpoint.",
+"severity": "High \u00b7 CVSS 7.4 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 240
+},
+"title": "GLPI Project / Teclib GLPI \u2013 security vulnerability",
+"ts": 1798568639.4172957
+},
 "CVE-2022-0342": {
 "tg": {},
 "title": "CVE-2022-0342",
@@ -400,6 +410,16 @@
 "title": "CVE-2026-147577",
 "ts": 1796933933.5181663
 },
+"CVE-2026-149358": {
+"affected": "CAREL boss Supervisors.",
+"bug": "CAREL boss supervisors contain a use of weak credentials vulnerability that allows an attacker on the internet (remote attacker) with access to the web management interface to use predictable credentials for a built-in privileged account.",
+"severity": "CVSS not published yet \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 241
+},
+"title": "CAREL boss Supervisors \u2013 Use of Weak Credentials Vulnerability",
+"ts": 1798568639.4172957
+},
 "CVE-2026-150314": {
 "tg": {},
 "title": "CVE-2026-150314",
@@ -516,6 +536,16 @@
 "title": "Windows \u2013 critical vulnerability",
 "ts": 1798478856.1024177
 },
+"CVE-2026-161211": {
+"affected": "Validator Nu.Validator.",
+"bug": "Validator Nu.Validator contains an improper control of generation of code vulnerability which can allow an attacker without any login (unauthenticated attacker) to supply a malicious schema to an affected checker web service.",
+"severity": "Critical \u00b7 CVSS 9.8 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 238
+},
+"title": "Validator Nu.Validator \u2013 Improper Control of Generation of Code Vulnerability",
+"ts": 1798568639.4172957
+},
 "CVE-2026-23871": {
 "tg": {},
 "title": "CVE-2026-23871",
@@ -540,6 +570,16 @@
 "tg": {},
 "title": "CVE-2026-41225",
 "ts": 1797460807.6252468
+},
+"CVE-2026-52728": {
+"affected": "pluginsGLPI GenericObject.",
+"bug": "pluginsGLPI GenericObject contains an improper control of generation of code vulnerability in object-type name handling.",
+"severity": "High \u00b7 CVSS 8.9 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 239
+},
+"title": "pluginsGLPI GenericObject \u2013 Improper Control of Generation of Code Vulnerability",
+"ts": 1798568639.4172957
 },
 "CVE-2026-52910": {
 "tg": {},
@@ -612,6 +652,7 @@
 "eol:ubuntu:22.04:180": 1796323661.2802892,
 "eol:windows-server:2016:30": 1797148614.7206178,
 "eol:windows:10-21h2-e-lts:30": 1797148614.7206178,
+"kev:CVE-2020-15175": 1798568639.4172957,
 "kev:CVE-2022-0342": 1797460807.6252468,
 "kev:CVE-2022-26771": 1797460807.6252468,
 "kev:CVE-2022-32793": 1797460807.6252468,
@@ -655,6 +696,7 @@
 "kev:CVE-2026-146879": 1797648058.5802839,
 "kev:CVE-2026-146888": 1797648058.5802839,
 "kev:CVE-2026-147577": 1796933933.5181663,
+"kev:CVE-2026-149358": 1798568639.4172957,
 "kev:CVE-2026-151754": 1797537834.6549194,
 "kev:CVE-2026-152070": 1797648058.5802839,
 "kev:CVE-2026-152079": 1797648058.5802839,
@@ -666,8 +708,10 @@
 "kev:CVE-2026-155261": 1798486672.091236,
 "kev:CVE-2026-156441": 1798050062.1113436,
 "kev:CVE-2026-156442": 1798050062.1113436,
+"kev:CVE-2026-161211": 1798568639.4172957,
 "kev:CVE-2026-23871": 1796877677.2106833,
 "kev:CVE-2026-41225": 1797460807.6252468,
+"kev:CVE-2026-52728": 1798568639.4172957,
 "kev:CVE-2026-52910": 1796877677.2106833,
 "kev:CVE-2026-58072": 1797460807.6252468,
 "kev:CVE-2026-58073": 1797460807.6252468,
