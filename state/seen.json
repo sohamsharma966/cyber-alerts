@@ -90,6 +90,26 @@
 "title": "CVE-2026-105519",
 "ts": 1796984870.1971922
 },
+"CVE-2026-107101": {
+"affected": "Trellix HX Console.",
+"bug": "Trellix HX Console contains a way to get in without a valid login (authentication bypass) by spoofing vulnerability caused by improper Host header validation.",
+"severity": "Critical \u00b7 CVSS 9.2 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 254
+},
+"title": "Trellix HX Console \u2013 Authentication Bypass by Spoofing Vulnerability",
+"ts": 1798647019.494995
+},
+"CVE-2026-107105": {
+"affected": "Trellix HX Console.",
+"bug": "Trellix HX Console contains a way to get in without a valid login (authentication bypass) by spoofing vulnerability caused by improper Host header validation.",
+"severity": "Critical \u00b7 CVSS 9.2 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 254
+},
+"title": "Trellix HX Console \u2013 Authentication Bypass by Spoofing Vulnerability",
+"ts": 1798647019.494995
+},
 "CVE-2026-118158": {
 "tg": {},
 "title": "CVE-2026-118158",
@@ -270,6 +290,16 @@
 "title": "CVE-2026-133300",
 "ts": 1796377825.641781
 },
+"CVE-2026-13403": {
+"affected": "Trellix HX Console.",
+"bug": "Trellix HX Console contains a way to get in without a valid login (authentication bypass) by spoofing vulnerability caused by improper Host header validation.",
+"severity": "Critical \u00b7 CVSS 9.2 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 254
+},
+"title": "Trellix HX Console \u2013 Authentication Bypass by Spoofing Vulnerability",
+"ts": 1798647019.494995
+},
 "CVE-2026-136858": {
 "tg": {},
 "title": "CVE-2026-136858",
@@ -420,6 +450,16 @@
 "title": "CAREL boss Supervisors \u2013 Use of Weak Credentials Vulnerability",
 "ts": 1798568639.4172957
 },
+"CVE-2026-149566": {
+"affected": "Broadcom VMware vCenter.",
+"bug": "Broadcom VMware vCenter contains a bug that lets attackers hide system commands in their input (OS command injection) in the sendmail workflow that allows an attacker who is logged in (authenticated attacker) with administrative privileges.",
+"severity": "High \u00b7 CVSS 7.2 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 252
+},
+"title": "Broadcom VMware vCenter \u2013 OS Command Injection Vulnerability",
+"ts": 1798647019.494995
+},
 "CVE-2026-150314": {
 "tg": {},
 "title": "CVE-2026-150314",
@@ -525,6 +565,36 @@
 },
 "title": "Quantum CatDV \u2013 security vulnerability",
 "ts": 1798050062.1113436
+},
+"CVE-2026-160616": {
+"affected": "PaperCut NG/MF.",
+"bug": "PaperCut NG/MF contains an insufficient granularity of access control vulnerability in an external API that allows an authenticated nonprivileged attacker to modify restricted configuration and security settings. Attackers are already using this bug.",
+"severity": "High \u00b7 CVSS 7.1 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 256
+},
+"title": "PaperCut NG/MF \u2013 Insufficient Granularity of Access Control Vulnerability",
+"ts": 1798647019.494995
+},
+"CVE-2026-160618": {
+"affected": "PaperCut NG/MF.",
+"bug": "PaperCut MF contains an external control of file name or path vulnerability that can allow a privileged attacker to write attacker-controlled content to locations writable by the Application Server account. Attackers are already using this bug.",
+"severity": "Medium \u00b7 CVSS 5.9 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 257
+},
+"title": "PaperCut NG/MF \u2013 PaperCut MF External Control of File Name or Path Vulnerability",
+"ts": 1798647019.494995
+},
+"CVE-2026-160619": {
+"affected": "PaperCut MF.",
+"bug": "PaperCut MF contains an unsafe handling of data sent by users (deserialization of untrusted data) that can allow an attacker able to place a specially made file in a sensitive location to run their own code (arbitrary code execution) with Application Server.",
+"severity": "Critical \u00b7 CVSS 9.2 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 258
+},
+"title": "PaperCut MF \u2013 Deserialization of Untrusted Data Vulnerability",
+"ts": 1798647019.494995
 },
 "CVE-2026-160960": {
 "affected": "Windows.",
@@ -640,6 +710,16 @@
 "tg": {},
 "title": "CVE-2026-87887",
 "ts": 1796323661.2802892
+},
+"CVE-2026-94182": {
+"affected": "PaperCut NG/MF.",
+"bug": "PaperCut NG/MF contains a weak authentication vulnerability in its Release Station XML-RPC functionality that can allow an attacker without any login (unauthenticated attacker) to obtain a valid authentication token.",
+"severity": "Critical \u00b7 CVSS 9.3 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 255
+},
+"title": "PaperCut NG/MF \u2013 Weak Authentication Vulnerability",
+"ts": 1798647019.494995
 }
 },
 "known_sources": [
@@ -689,6 +769,8 @@
 "kev:CVE-2025-54249": 1797460807.6252468,
 "kev:CVE-2026-0342": 1796933933.5181663,
 "kev:CVE-2026-105519": 1796984870.1971922,
+"kev:CVE-2026-107101": 1798647019.494995,
+"kev:CVE-2026-107105": 1798647019.494995,
 "kev:CVE-2026-120017": 1797460807.6252468,
 "kev:CVE-2026-123903": 1797393366.9587934,
 "kev:CVE-2026-125160": 1796095056.6725395,
@@ -696,6 +778,7 @@
 "kev:CVE-2026-131524": 1797460807.6252468,
 "kev:CVE-2026-131530": 1796877677.2106833,
 "kev:CVE-2026-133146": 1797550523.842957,
+"kev:CVE-2026-13403": 1798647019.494995,
 "kev:CVE-2026-136858": 1796933933.5181663,
 "kev:CVE-2026-138442": 1797962640.5676293,
 "kev:CVE-2026-139934": 1796433630.6108434,
@@ -717,6 +800,7 @@
 "kev:CVE-2026-146888": 1797648058.5802839,
 "kev:CVE-2026-147577": 1796933933.5181663,
 "kev:CVE-2026-149358": 1798568639.4172957,
+"kev:CVE-2026-149566": 1798647019.494995,
 "kev:CVE-2026-151754": 1797537834.6549194,
 "kev:CVE-2026-152070": 1797648058.5802839,
 "kev:CVE-2026-152079": 1797648058.5802839,
@@ -728,6 +812,9 @@
 "kev:CVE-2026-155261": 1798486672.091236,
 "kev:CVE-2026-156441": 1798050062.1113436,
 "kev:CVE-2026-156442": 1798050062.1113436,
+"kev:CVE-2026-160616": 1798647019.494995,
+"kev:CVE-2026-160618": 1798647019.494995,
+"kev:CVE-2026-160619": 1798647019.494995,
 "kev:CVE-2026-161211": 1798568639.4172957,
 "kev:CVE-2026-23871": 1796877677.2106833,
 "kev:CVE-2026-41225": 1797460807.6252468,
@@ -740,6 +827,7 @@
 "kev:CVE-2026-80326": 1796433630.6108434,
 "kev:CVE-2026-86934": 1797460807.6252468,
 "kev:CVE-2026-87887": 1796323661.2802892,
+"kev:CVE-2026-94182": 1798647019.494995,
 "nvd:CVE-2026-118158": 1796780483.9758093,
 "nvd:CVE-2026-119540": 1797537834.6549194,
 "nvd:CVE-2026-119541": 1797537834.6549194,
