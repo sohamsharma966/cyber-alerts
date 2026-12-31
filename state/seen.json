@@ -145,11 +145,6 @@
 "title": "CVE-2026-125148",
 "ts": 1797550523.842957
 },
-"CVE-2026-125160": {
-"tg": {},
-"title": "CVE-2026-125160",
-"ts": 1796095056.6725395
-},
 "CVE-2026-125615": {
 "affected": "Six Apart Movable Type.",
 "bug": "Six Apart Movable Type contains a bug that lets attackers hide system commands in their input (OS command injection) in mt-wizard.cgi that allows an attacker without any login (unauthenticated attacker) to execute arbitrary operating system commands by.",
@@ -686,11 +681,6 @@
 "title": "CVE-2026-58073",
 "ts": 1797460807.6252468
 },
-"CVE-2026-61500": {
-"tg": {},
-"title": "CVE-2026-61500",
-"ts": 1796095056.6725395
-},
 "CVE-2026-80325": {
 "tg": {},
 "title": "CVE-2026-80325",
@@ -775,7 +765,6 @@
 "kev:CVE-2026-107105": 1798647019.494995,
 "kev:CVE-2026-120017": 1797460807.6252468,
 "kev:CVE-2026-123903": 1797393366.9587934,
-"kev:CVE-2026-125160": 1796095056.6725395,
 "kev:CVE-2026-125615": 1798050062.1113436,
 "kev:CVE-2026-131524": 1797460807.6252468,
 "kev:CVE-2026-131530": 1796877677.2106833,
@@ -824,7 +813,6 @@
 "kev:CVE-2026-52910": 1796877677.2106833,
 "kev:CVE-2026-58072": 1797460807.6252468,
 "kev:CVE-2026-58073": 1797460807.6252468,
-"kev:CVE-2026-61500": 1796095056.6725395,
 "kev:CVE-2026-80325": 1796433630.6108434,
 "kev:CVE-2026-80326": 1796433630.6108434,
 "kev:CVE-2026-86934": 1797460807.6252468,
@@ -913,13 +901,11 @@
 "rss:BleepingComputer:61209818faef07ea": 1796161073.2226427,
 "rss:BleepingComputer:615ac2f8fed830af": 1796657166.3318503,
 "rss:BleepingComputer:6536eaddc32dd109": 1797624153.3108318,
-"rss:BleepingComputer:673003d00ddaad4f": 1796095056.6725395,
 "rss:BleepingComputer:6a2f2ad436db6b45": 1798022420.2686286,
 "rss:BleepingComputer:7159ae83f9f0dffc": 1798389682.491124,
 "rss:BleepingComputer:769f87ec4ab5fc0c": 1798488170.9453526,
 "rss:BleepingComputer:7bc36d9fc6b69f95": 1797880945.7714002,
 "rss:BleepingComputer:81dfed710ef942cc": 1796877677.2106833,
-"rss:BleepingComputer:852a324e96efe69b": 1796095056.6725395,
 "rss:BleepingComputer:85e6e5cbc307cf39": 1796745252.8840866,
 "rss:BleepingComputer:880d98c082a89ff7": 1798105898.8250563,
 "rss:BleepingComputer:898ba13ce58d7a3c": 1797323574.915727,
@@ -991,7 +977,6 @@
 "rss:CISA Advisories:952ea0787f96923e": 1796780483.9758093,
 "rss:CISA Advisories:98ad0972f41e8f8a": 1796433630.6108434,
 "rss:CISA Advisories:9e9d0065234201ba": 1797393366.9587934,
-"rss:CISA Advisories:9fa54dfa26f4d22f": 1796095056.6725395,
 "rss:CISA Advisories:a10c59f2887d5e7b": 1797393366.9587934,
 "rss:CISA Advisories:a54186e4a09976d8": 1797393366.9587934,
 "rss:CISA Advisories:a564e34bbfecc6ff": 1796877677.2106833,
@@ -1009,7 +994,6 @@
 "rss:CISA Advisories:e2efc954f2cf7930": 1797393366.9587934,
 "rss:CISA Advisories:e376f7c029416d4e": 1797393366.9587934,
 "rss:CISA Advisories:e4d97b5a64f88268": 1797971974.6331499,
-"rss:CISA Advisories:e58a85a51c451ba1": 1796095056.6725395,
 "rss:CISA Advisories:e889214f22f5004c": 1796933933.5181663,
 "rss:CISA Advisories:f199f85b4e384f90": 1797393366.9587934,
 "rss:CISA Advisories:f33b0826e1f92642": 1796780483.9758093,
@@ -1218,7 +1202,6 @@
 "rss:The Hacker News:a51ebae2e51f3e13": 1796984870.1971922,
 "rss:The Hacker News:abc6c2fe5d52cfc4": 1797550523.842957,
 "rss:The Hacker News:b3ddc07874c36089": 1797046850.6907916,
-"rss:The Hacker News:b831fe007cf6ea92": 1796095056.6725395,
 "rss:The Hacker News:bcce8936e7bfc936": 1797433932.743598,
 "rss:The Hacker News:bfc8b50758ad7c26": 1796377825.641781,
 "rss:The Hacker News:c3b19866b4e38964": 1798092697.538505,
