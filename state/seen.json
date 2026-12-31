@@ -591,6 +591,16 @@
 "title": "PaperCut MF \u2013 Deserialization of Untrusted Data Vulnerability",
 "ts": 1798647019.494995
 },
+"CVE-2026-160777": {
+"affected": "Halo Service Solutions HaloPSA.",
+"bug": "Halo Service Solutions HaloPSA contains a way to get in without a valid login (authentication bypass) using an alternate path or channel vulnerability in the /api/Tickets endpoint that allows an attacker without any login (unauthenticated attacker) to access.",
+"severity": "Critical \u00b7 CVSS 9.3 \u00b7 Listed in CISA KEV",
+"tg": {
+"7707508097": 261
+},
+"title": "Halo Service Solutions HaloPSA \u2013 security vulnerability",
+"ts": 1798736202.1447005
+},
 "CVE-2026-160960": {
 "affected": "Windows.",
 "bug": "TranslateBooksWithLLMs before 1.8.2 contains a bug that lets attackers reach files outside the allowed folder (path traversal) in CheckpointManager.delete_checkpoint() that allows an attacker on the internet (remote attacker)s to delete directories via the.",
@@ -806,6 +816,7 @@
 "kev:CVE-2026-160616": 1798647019.494995,
 "kev:CVE-2026-160618": 1798647019.494995,
 "kev:CVE-2026-160619": 1798647019.494995,
+"kev:CVE-2026-160777": 1798736202.1447005,
 "kev:CVE-2026-161211": 1798568639.4172957,
 "kev:CVE-2026-23871": 1796877677.2106833,
 "kev:CVE-2026-41225": 1797460807.6252468,
